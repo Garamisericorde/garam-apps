@@ -1,0 +1,27 @@
+<resources>
+    <string name="g_description">Local DPI bypass allows you to use Discord.</string>
+    <string name="g_service_status">Service status</string>
+    <string name="g_inactive">Inactive</string>
+    <string name="g_active">Active</string>
+    <string name="g_starting">Starting…</string>
+    <string name="g_stopping">Stopping…</string>
+    <string name="g_inactive_detail">The local service is stopped.</string>
+    <string name="g_active_detail">Processing Discord traffic on this device.</string>
+    <string name="g_pending_detail">Waiting for Android to update the service.</string>
+    <string name="g_connection_profile">Connection profile</string>
+    <string name="g_profile_hint">Stop the service before changing the profile.</string>
+    <string name="g_start">Start G-DPI</string>
+    <string name="g_stop">Stop G-DPI</string>
+    <string name="g_info_title">About G-DPI</string>
+    <string name="g_start_on_boot">Launch at startup</string>
+    <string name="g_start_on_boot_detail">Automatically start G-DPI when your phone turns on.</string>
+    <string name="g_notification_settings">Notification settings</string>
+    <string name="g_notification_toggle">Show service notification</string>
+    <string name="g_notification_detail">Show or hide the service notification in Android settings.</string>
+    <string name="g_info_content">Discord only\nOnly the installed Discord application is processed. Other apps use their normal connection.\n\nLocal VPN\nAndroid’s VPN interface routes Discord traffic through an engine on this device. No remote VPN server is used. Your public IP address and location are not hidden.\n\nPerformance\nOther apps are outside the local tunnel. There is no remote-server detour, but processing Discord traffic can add overhead and battery use. Zero slowdown cannot be guaranteed.\n\nNotifications\nUse Show service notification on the main screen to show or hide the service notification. Android may still show the VPN icon and a running-app indicator. Hiding notifications does not stop the service.\n\nVPN compatibility\nAndroid allows one active VPN per profile. Starting G-DPI may replace another VPN, including VPN-based ad blockers.\n\nBackground operation\nThe service continues when this screen is closed. Stop it here or from the notification. When Launch at startup is enabled, the saved profile starts after your first unlock if VPN permission is still granted. Some phones require enabling auto-start in system settings. Android always-on VPN is controlled separately in system settings.\n\nConnection profiles\nStop the service before changing profiles. Results depend on your network. Login, media, and voice may behave differently.\n\nPrivacy\nG-DPI adds no analytics or account requirement. Discord traffic retains the encryption provided by Discord; this local VPN does not add anonymity.\n\nOpen source\nPowered by ByeDPI and hev-socks5-tunnel. Distributed under GPL-3.0. License notices are included in the APK.</string>
+    <string-array name="g_profiles">
+        <item>Profile 1 · TLS split</item>
+        <item>Profile 2 · Packet disorder</item>
+        <item>Profile 3 · TLS record split</item>
+    </string-array>
+</resources>

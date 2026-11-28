@@ -1,0 +1,12 @@
+<resources>
+    <style name="Theme.ByeDPI" parent="Theme.MaterialComponents.DayNight.NoActionBar">
+        <item name="colorPrimary">@color/g_accent</item>
+        <item name="colorPrimaryVariant">@color/g_bg</item>
+        <item name="colorOnPrimary">@color/white</item>
+        <item name="colorSecondary">@color/g_accent</item>
+        <item name="android:statusBarColor">@color/g_bg</item>
+        <item name="android:navigationBarColor">@color/g_bg</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowBackground">@color/g_bg</item>
+    </style>
+</resources>

@@ -1,0 +1,14 @@
+<!-- Generated from packages/theme/src/tokens.css. -->
+<resources>
+    <color name="g_bg">#14142a</color>
+    <color name="g_surface">#1a1a2e</color>
+    <color name="g_border">#2d3748</color>
+    <color name="g_text">#eaeaea</color>
+    <color name="g_muted">#a0a0a0</color>
+    <color name="g_accent">#e94560</color>
+    <color name="g_accent_to">#ff6b6b</color>
+    <color name="g_success">#4ade80</color>
+    <color name="g_warning">#f59e0b</color>
+    <color name="g_danger">#ef4444</color>
+    <color name="g_elevated">#1e1e3f</color>
+</resources>
