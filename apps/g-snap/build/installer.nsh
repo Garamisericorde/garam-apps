@@ -26,7 +26,9 @@
   ;
   ; This first run is also what registers the logon task. The task carries
   ; /RL HIGHEST, so every start after this one is elevated and silent as well.
-  Exec '"$INSTDIR\${APP_EXECUTABLE_FILENAME}"'
+  ${ifNot} ${isUpdated}
+    Exec '"$INSTDIR\${APP_EXECUTABLE_FILENAME}"'
+  ${endIf}
 !macroend
 
 !macro customUnInit
@@ -40,6 +42,8 @@
 !macro customUnInstall
   ; /f so a silent uninstall is not left waiting on a prompt. A missing task is
   ; not an error worth reporting: the user may have turned the setting off.
-  nsExec::Exec 'schtasks /delete /tn "G-Snap" /f'
-  Pop $0
+  ${ifNot} ${isUpdated}
+    nsExec::Exec 'schtasks /delete /tn "G-Snap" /f'
+    Pop $0
+  ${endIf}
 !macroend

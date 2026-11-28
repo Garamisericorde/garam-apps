@@ -1,6 +1,6 @@
 import { app } from 'electron'
 import { electronApp } from '@electron-toolkit/utils'
-import { Logger, SettingsStore } from '@garam/core'
+import { Logger, SettingsStore, isManagementBlocked, startManagedWindowsApp } from '@garam/core'
 import type { SnapSettings } from '@shared/types'
 import { createDefaults, SETTINGS_VERSION } from './settings/defaults.js'
 import { OverlayController } from './overlay/OverlayWindow.js'
@@ -41,7 +41,7 @@ let tray: TrayController
 let saver: SaveService
 
 async function bootstrap(): Promise<void> {
-  log = new Logger()
+  log = new Logger({ level: 'debug', keepFiles: 15 })
   log.info(`G-Snap ${app.getVersion()} starting (Electron ${process.versions.electron})`)
 
   // Losing the FFI is survivable but changes how the app behaves, so say it
@@ -118,6 +118,7 @@ async function bootstrap(): Promise<void> {
 
 /** Region capture: opens the selection overlay. */
 async function captureRegion(source = 'hotkey'): Promise<void> {
+  log.debug(`Region capture requested via ${source}`)
   try {
     await overlay.open(source)
   } catch (err) {
@@ -127,9 +128,14 @@ async function captureRegion(source = 'hotkey'): Promise<void> {
 
 /** Full screen: copies straight to the clipboard. No overlay, no disk write. */
 async function captureFullscreen(): Promise<void> {
+  const started = Date.now()
+  log.debug('Full-screen capture requested')
   try {
     const image = await captureActiveDisplayImage()
-    saver.copyToClipboardDirect(image)
+    const capturedAt = Date.now()
+    log.debug(`Full-screen image captured in ${capturedAt - started} ms`)
+    const result = saver.copyToClipboardDirect(image)
+    log.debug(`Full-screen clipboard write: ok=${result.ok} duration=${Date.now() - capturedAt}ms`)
   } catch (err) {
     log.error('Full-screen capture failed', err)
   }
@@ -155,6 +161,7 @@ function currentHotkeyLabels(): { region: string; fullscreen: string } {
 function applyHotkeys(): void {
   hotkeys.apply({
     hotkeyRegion: settings.get('hotkeyRegion'),
+    hotkeyRegionAlt: settings.get('hotkeyRegionAlt'),
     hotkeyFullscreen: settings.get('hotkeyFullscreen'),
   })
 }
@@ -174,7 +181,11 @@ function applyLaunchAtStartup(): void {
 }
 
 function handleSettingsChanged(changed: Array<keyof SnapSettings>): void {
-  if (changed.includes('hotkeyRegion') || changed.includes('hotkeyFullscreen')) {
+  if (
+    changed.includes('hotkeyRegion') ||
+    changed.includes('hotkeyRegionAlt') ||
+    changed.includes('hotkeyFullscreen')
+  ) {
     applyHotkeys()
     tray.update(currentHotkeyLabels())
   }
@@ -212,14 +223,30 @@ if (!gotLock) {
   app.quit()
 } else {
   app.whenReady().then(async () => {
+
     electronApp.setAppUserModelId('com.garam.g-snap')
-    await bootstrap()
+    await startManagedWindowsApp('g-snap', bootstrap, { canUpdate: () => !overlay?.isCapturing })
   })
 
   app.on('second-instance', () => {
-    settingsWindow?.show()
+    if (!isManagementBlocked()) settingsWindow?.show()
   })
 }
+
+/*
+ * The GPU process dying used to be invisible.
+ *
+ * It is not a detail for this app: every capture paints a full-screen canvas,
+ * and when that process goes the overlay has nothing to draw with — the window
+ * stays, and stays black. Losing it silently is how "the app went mad" becomes
+ * a report with no evidence behind it.
+ */
+app.on('child-process-gone', (_event, details) => {
+  const where = details.serviceName ? `${details.type}/${details.serviceName}` : details.type
+  const line = `Child process gone: ${where} (${details.reason}, exit ${details.exitCode})`
+  if (details.reason === 'clean-exit') log?.debug(line)
+  else log?.error(line)
+})
 
 /** Set once the settings have been written, so the second quit goes through. */
 let settingsFlushed = false

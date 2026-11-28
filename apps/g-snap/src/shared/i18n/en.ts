@@ -55,7 +55,10 @@ export const en = {
 
   // ── Settings: shortcuts ─────────────────────────────────────────────────
   'settings.shortcuts': 'Shortcuts',
-  'settings.shortcutsDesc': 'Click a shortcut box, then press the new combination.',
+  'settings.shortcutsDesc':
+    'Click a box, then press the new combination or a middle/side mouse button. Backspace clears it.',
+  'settings.pressKeys': 'Press a key or mouse button…',
+  'settings.notSet': 'Not set',
   'settings.selectRegion': 'Select region',
   'settings.selectRegionHint': 'Opens the overlay so you can pick an area and annotate it.',
   'settings.fullScreen': 'Full screen',

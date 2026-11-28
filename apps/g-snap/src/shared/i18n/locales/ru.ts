@@ -42,7 +42,10 @@ export const ru: Messages = {
   'settings.shortcutConflict': 'Конфликт сочетания клавиш',
 
   'settings.shortcuts': 'Сочетания клавиш',
-  'settings.shortcutsDesc': 'Щёлкните по полю и нажмите новое сочетание.',
+  'settings.shortcutsDesc':
+    'Щёлкните по полю и нажмите новое сочетание или среднюю/боковую кнопку мыши. Backspace очищает поле.',
+  'settings.pressKeys': 'Нажмите клавишу или кнопку мыши…',
+  'settings.notSet': 'Не задано',
   'settings.selectRegion': 'Выбрать область',
   'settings.selectRegionHint': 'Открывает слой, чтобы выбрать область и сделать пометки.',
   'settings.fullScreen': 'Весь экран',

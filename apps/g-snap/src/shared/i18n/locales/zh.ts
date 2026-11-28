@@ -42,7 +42,10 @@ export const zh: Messages = {
   'settings.shortcutConflict': '快捷键冲突',
 
   'settings.shortcuts': '快捷键',
-  'settings.shortcutsDesc': '点击快捷键输入框，然后按下新的组合键。',
+  'settings.shortcutsDesc':
+    '点击输入框，然后按下新的组合键或鼠标中键/侧键。按 Backspace 清除。',
+  'settings.pressKeys': '请按下按键或鼠标按钮…',
+  'settings.notSet': '未设置',
   'settings.selectRegion': '选择区域',
   'settings.selectRegionHint': '打开截图层，选取区域并进行标注。',
   'settings.fullScreen': '全屏',

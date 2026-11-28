@@ -1,21 +1,74 @@
 {
-  "schemaVersion": 1,
-  "publishedAt": "2026-09-07T20:14:13.961Z",
+  "schemaVersion": 2,
+  "publishedAt": "2026-11-28T21:00:56.738Z",
   "apps": [
+    {
+      "id": "g-dpi",
+      "name": "G-DPI",
+      "description": "Superonline and Vodafone service profiles; Vodafone uses verified Zapret2 syndata",
+      "version": "0.3.1",
+      "sizeBytes": 1745955,
+      "default": false,
+      "requires": [],
+      "installer": {
+        "fileName": "G-DPI-0.3.1.zip",
+        "url": "https://github.com/Garamisericorde/garam-apps/releases/download/g-dpi-v0.3.1/G-DPI-0.3.1.zip",
+        "sha256": "38d851cd2604dfa5e5f02eb8390d41011e25616506b3f8236097aa688d54ec33",
+        "kind": "zip-powershell",
+        "entryPoint": "G-DPI-0.3.1/service/install.ps1",
+        "silentArgs": []
+      }
+    },
+    {
+      "id": "g-presets",
+      "name": "G-Presets",
+      "description": "Profile Presets plugin for installed Vencord. Close Discord before installing.",
+      "version": "0.2.1",
+      "sizeBytes": 3928711,
+      "default": false,
+      "requires": [],
+      "installer": {
+        "fileName": "G-Presets-0.2.1.zip",
+        "url": "https://github.com/Garamisericorde/garam-apps/releases/download/g-presets-v0.2.1/G-Presets-0.2.1.zip",
+        "sha256": "116bd14721ff939d155f929c1bf77ad957d3b2f114e9dd8da6454506beb6599d",
+        "kind": "zip-powershell",
+        "entryPoint": "G-Presets-0.2.1/scripts/install.ps1",
+        "silentArgs": []
+      }
+    },
+    {
+      "id": "g-vector",
+      "name": "G-Vector",
+      "description": "Vector drawing with pen, curvature tools and gradients",
+      "version": "0.2.1",
+      "sizeBytes": 82824537,
+      "default": false,
+      "requires": [],
+      "installer": {
+        "fileName": "G-Vector-0.2.1-setup.exe",
+        "url": "https://github.com/Garamisericorde/garam-apps/releases/download/g-vector-v0.2.1/G-Vector-0.2.1-setup.exe",
+        "sha256": "35331bff81a8a63d85bb3356759a6fcf6638c84b265a742cd5fdd168666dc3d2",
+        "kind": "exe",
+        "silentArgs": [
+          "/S"
+        ]
+      }
+    },
     {
       "id": "g-snap",
       "name": "G-Snap",
       "description": "Screen capture, annotation and quick sharing",
-      "version": "0.1.4",
-      "sizeBytes": 83628437,
+      "version": "0.2.3",
+      "sizeBytes": 83644314,
       "default": true,
       "requires": [
         "webview2:false"
       ],
       "installer": {
-        "fileName": "G-Snap-0.1.4-setup.exe",
-        "url": "https://github.com/Garamisericorde/garam-apps/releases/download/g-snap-v0.1.4/G-Snap-0.1.4-setup.exe",
-        "sha256": "cdf99d52af791472cbe50955812688e1915c5e670f645ef84b03ccb071e15389",
+        "fileName": "G-Snap-0.2.3-setup.exe",
+        "url": "https://github.com/Garamisericorde/garam-apps/releases/download/g-snap-v0.2.3/G-Snap-0.2.3-setup.exe",
+        "sha256": "1e30d5d1ae65d4114d1ea99ddeb559d68eee511696d1a0996a78d6bde9cc0209",
+        "kind": "exe",
         "silentArgs": [
           "/S"
         ]
@@ -25,14 +78,15 @@
       "id": "g-recorder",
       "name": "G-Recorder",
       "description": "Instant replay recording and simple video trimming",
-      "version": "0.1.5",
-      "sizeBytes": 83656124,
+      "version": "0.2.1",
+      "sizeBytes": 83686171,
       "default": false,
       "requires": [],
       "installer": {
-        "fileName": "G-Recorder-0.1.5-setup.exe",
-        "url": "https://github.com/Garamisericorde/garam-apps/releases/download/g-recorder-v0.1.5/G-Recorder-0.1.5-setup.exe",
-        "sha256": "b9416aec91f0aa425a921b279525a30b831d17ea00de9badb9cd12cb49f5f585",
+        "fileName": "G-Recorder-0.2.1-setup.exe",
+        "url": "https://github.com/Garamisericorde/garam-apps/releases/download/g-recorder-v0.2.1/G-Recorder-0.2.1-setup.exe",
+        "sha256": "86d016cbeff2867141f95773f32f700ce28f5043a3cfe324977cdc64ad668f3c",
+        "kind": "exe",
         "silentArgs": [
           "/S"
         ]
@@ -42,17 +96,33 @@
       "id": "g-note",
       "name": "G-Note",
       "description": "Rich text, sticky notes and freehand drawing",
-      "version": "1.0.1",
-      "sizeBytes": 84073329,
+      "version": "1.1.1",
+      "sizeBytes": 84089552,
       "default": false,
       "requires": [],
       "installer": {
-        "fileName": "G-Note-1.0.1-setup.exe",
-        "url": "https://github.com/Garamisericorde/garam-apps/releases/download/g-note-v1.0.1/G-Note-1.0.1-setup.exe",
-        "sha256": "da4f8b72a54bdd25406689428fd78e7996118121a80a044e0f94f77e5b6fd91a",
+        "fileName": "G-Note-1.1.1-setup.exe",
+        "url": "https://github.com/Garamisericorde/garam-apps/releases/download/g-note-v1.1.1/G-Note-1.1.1-setup.exe",
+        "sha256": "6051baa80dddcca01eccc5e915603a036de6a4b3c9fae03452a4ae1788b7776d",
+        "kind": "exe",
         "silentArgs": [
           "/S"
         ]
+      }
+    }
+  ],
+  "androidApps": [
+    {
+      "id": "g-dpi-android",
+      "name": "G-DPI Android",
+      "description": "G-DPI for Android",
+      "version": "0.4.1",
+      "sizeBytes": 6630153,
+      "installer": {
+        "fileName": "G-DPI-Android-0.4.1.apk",
+        "kind": "apk",
+        "url": "https://github.com/Garamisericorde/garam-apps/releases/download/g-dpi-android-v0.4.1/G-DPI-Android-0.4.1.apk",
+        "sha256": "f8524df29b37f09e1d0986bcc394522a98cbc8a0ad99985b17bf35c5aced8a17"
       }
     }
   ]

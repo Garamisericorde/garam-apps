@@ -50,6 +50,13 @@ const api = {
     reset: (): Promise<Omit<SettingsSnapshot, 'version'>> =>
       ipcRenderer.invoke(CHANNELS.SETTINGS_RESET),
 
+    /**
+     * Pause the global shortcuts while a shortcut box is recording, so the
+     * currently bound key or button reaches the window instead of firing.
+     */
+    suspendHotkeys: (suspend: boolean): Promise<void> =>
+      ipcRenderer.invoke(CHANNELS.HOTKEYS_SUSPEND, suspend === true),
+
     /** Folder picker dialog; resolves to null when cancelled. */
     pickDirectory: (): Promise<string | null> => ipcRenderer.invoke(CHANNELS.SETTINGS_PICK_DIR),
   },

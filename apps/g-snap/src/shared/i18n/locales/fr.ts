@@ -42,7 +42,10 @@ export const fr: Messages = {
   'settings.shortcutConflict': 'Conflit de raccourci',
 
   'settings.shortcuts': 'Raccourcis',
-  'settings.shortcutsDesc': 'Cliquez dans un champ, puis appuyez sur la nouvelle combinaison.',
+  'settings.shortcutsDesc':
+    'Cliquez dans un champ, puis appuyez sur la nouvelle combinaison ou sur un bouton central/latéral de la souris. Retour arrière l’efface.',
+  'settings.pressKeys': 'Appuyez sur une touche ou un bouton de souris…',
+  'settings.notSet': 'Non défini',
   'settings.selectRegion': 'Sélectionner une zone',
   'settings.selectRegionHint': 'Ouvre la surface pour choisir une zone et l’annoter.',
   'settings.fullScreen': 'Plein écran',

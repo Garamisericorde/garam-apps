@@ -42,7 +42,10 @@ export const pt: Messages = {
   'settings.shortcutConflict': 'Conflito de atalho',
 
   'settings.shortcuts': 'Atalhos',
-  'settings.shortcutsDesc': 'Clique em um campo de atalho e pressione a nova combinação.',
+  'settings.shortcutsDesc':
+    'Clique em um campo e pressione a nova combinação ou um botão do meio/lateral do mouse. Backspace limpa.',
+  'settings.pressKeys': 'Pressione uma tecla ou botão do mouse…',
+  'settings.notSet': 'Não definido',
   'settings.selectRegion': 'Selecionar área',
   'settings.selectRegionHint': 'Abre a camada para escolher uma área e anotá-la.',
   'settings.fullScreen': 'Tela cheia',

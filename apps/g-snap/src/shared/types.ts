@@ -102,6 +102,8 @@ export interface SnapSettings {
 
   /** Shortcut for the region selection overlay. */
   hotkeyRegion: string
+  /** A second shortcut for the same overlay — empty when unused. */
+  hotkeyRegionAlt: string
   /** Shortcut that copies the whole screen straight to the clipboard. */
   hotkeyFullscreen: string
 
@@ -155,6 +157,8 @@ export const CHANNELS = {
   SETTINGS_RESET: 'settings:reset',
   SETTINGS_PICK_DIR: 'settings:pick-directory',
   SETTINGS_TEST_HOTKEY: 'settings:test-hotkey',
+  /** Settings is recording a shortcut: stop (true) or restart (false) the hooks. */
+  HOTKEYS_SUSPEND: 'hotkeys:suspend',
   APP_OPEN_LOGS: 'app:open-logs',
   APP_OPEN_PATH: 'app:open-path',
   APP_VERSION: 'app:version',
@@ -165,6 +169,7 @@ export const CHANNELS = {
 /** Reports shortcut registration results back to the settings window. */
 export interface HotkeyStatus {
   hotkeyRegion: boolean
+  hotkeyRegionAlt: boolean
   hotkeyFullscreen: boolean
 }
 

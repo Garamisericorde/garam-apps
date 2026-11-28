@@ -1,4 +1,5 @@
 import { t } from '@shared/i18n/index.js'
+import { isMouseShortcut } from '@shared/hotkeys'
 import { Menu, Tray, nativeImage, app, shell } from 'electron'
 import { resourcePath } from '@garam/core'
 import type { Logger } from '@garam/core'
@@ -40,12 +41,12 @@ export class TrayController {
     const menu = Menu.buildFromTemplate([
       {
         label: t('tray.selectRegion'),
-        accelerator: hotkeys.region,
+        accelerator: menuAccelerator(hotkeys.region),
         click: () => this.actions.onCaptureRegion(),
       },
       {
         label: t('tray.fullScreen'),
-        accelerator: hotkeys.fullscreen,
+        accelerator: menuAccelerator(hotkeys.fullscreen),
         click: () => this.actions.onCaptureFullscreen(),
       },
       { type: 'separator' },
@@ -93,3 +94,8 @@ export function openFolder(path: string): Promise<string> {
 const FALLBACK_ICON =
   'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAJUlEQVR42mN46' +
   'ZrAQAlG5vwnEaMY8J9MPGrAqAHDzQCKMxPZGABlU01faub9ewAAAABJRU5ErkJggg=='
+
+/** A Menu cannot show a mouse button as an accelerator; leave those blank. */
+function menuAccelerator(shortcut: string): string | undefined {
+  return shortcut && !isMouseShortcut(shortcut) ? shortcut : undefined
+}

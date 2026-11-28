@@ -42,7 +42,10 @@ export const ja: Messages = {
   'settings.shortcutConflict': 'ショートカットの競合',
 
   'settings.shortcuts': 'ショートカット',
-  'settings.shortcutsDesc': 'ショートカット欄をクリックし、新しいキーの組み合わせを押してください。',
+  'settings.shortcutsDesc':
+    '欄をクリックし、新しいキーの組み合わせ、またはマウスの中央・サイドボタンを押してください。Backspace で解除します。',
+  'settings.pressKeys': 'キーまたはマウスボタンを押してください…',
+  'settings.notSet': '未設定',
   'settings.selectRegion': '範囲を選択',
   'settings.selectRegionHint': 'オーバーレイを開き、範囲を選んで注釈を付けられます。',
   'settings.fullScreen': '全画面',

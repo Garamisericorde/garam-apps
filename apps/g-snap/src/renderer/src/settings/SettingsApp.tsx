@@ -90,7 +90,9 @@ export function SettingsApp() {
     )
   }
 
-  const hotkeyProblem = hotkeyStatus && (!hotkeyStatus.hotkeyRegion || !hotkeyStatus.hotkeyFullscreen)
+  const hotkeyProblem =
+    hotkeyStatus &&
+    (!hotkeyStatus.hotkeyRegion || !hotkeyStatus.hotkeyRegionAlt || !hotkeyStatus.hotkeyFullscreen)
 
   return (
     <div className="snap-settings">
@@ -127,17 +129,24 @@ export function SettingsApp() {
             label={t('settings.selectRegion')}
             hint={t('settings.selectRegionHint')}
             error={
-              hotkeyStatus && !hotkeyStatus.hotkeyRegion
+              hotkeyStatus && (!hotkeyStatus.hotkeyRegion || !hotkeyStatus.hotkeyRegionAlt)
                 ? t('settings.shortcutTaken')
                 : undefined
             }
             inline
           >
-            <HotkeyInput
-              value={values.hotkeyRegion}
-              invalid={hotkeyStatus ? !hotkeyStatus.hotkeyRegion : false}
-              onChange={(accelerator) => void patch({ hotkeyRegion: accelerator })}
-            />
+            <div className="snap-settings__hotkeys">
+              <HotkeyInput
+                value={values.hotkeyRegion}
+                invalid={hotkeyStatus ? !hotkeyStatus.hotkeyRegion : false}
+                onChange={(accelerator) => void patch({ hotkeyRegion: accelerator })}
+              />
+              <HotkeyInput
+                value={values.hotkeyRegionAlt}
+                invalid={hotkeyStatus ? !hotkeyStatus.hotkeyRegionAlt : false}
+                onChange={(accelerator) => void patch({ hotkeyRegionAlt: accelerator })}
+              />
+            </div>
           </Field>
 
           <Field

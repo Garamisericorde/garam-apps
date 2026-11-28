@@ -35,11 +35,14 @@ export function registerIpc(deps: IpcDeps): void {
 
   ipcMain.handle(CHANNELS.OVERLAY_COMMIT, async (_event, request: CommitRequest): Promise<CommitResult> => {
     const parent = overlay.window
+    const started = Date.now()
+    log.debug(`Screenshot output requested: action=${request.action} size=${request.rect.width}x${request.rect.height}`)
 
     const result = await saver.commit(request, parent, (fn) => overlay.withModal(fn))
 
     // If the save was cancelled, keep the overlay open so the user can retry.
     const cancelled = !result.ok && !result.error
+    log.debug(`Screenshot output finished: ok=${result.ok} cancelled=${cancelled} duration=${Date.now() - started}ms`)
     if (!cancelled) {
       overlay.close(`committed (${request.action})`)
     }
@@ -79,6 +82,18 @@ export function registerIpc(deps: IpcDeps): void {
     settings.reset()
     deps.onSettingsChanged(Object.keys(settings.all()) as Array<keyof SnapSettings>)
     return { values: settings.all(), hotkeyStatus: hotkeys.current }
+  })
+
+  // While a shortcut box is recording, the hooks must not swallow the key or
+  // button being recorded — PrintScreen above all, which they always swallow.
+  ipcMain.handle(CHANNELS.HOTKEYS_SUSPEND, (event, suspend: unknown) => {
+    if (suspend === true) {
+      hotkeys.suspend()
+      // A window closed mid-recording never sends the resume.
+      event.sender.once('destroyed', () => hotkeys.resume())
+    } else {
+      hotkeys.resume()
+    }
   })
 
   ipcMain.handle(CHANNELS.SETTINGS_PICK_DIR, async (event) => {

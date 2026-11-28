@@ -76,6 +76,18 @@ The hook callback must return immediately — Windows drops a hook that exceeds
 `LowLevelHooksTimeout` (300 ms). It only reads `vkCode` and defers with
 `setImmediate`.
 
+**Mouse buttons** (middle, Mouse4, Mouse5 — never left/right) go through a
+`WH_MOUSE_LL` hook (`MouseHook.ts`); `globalShortcut` cannot express them, so
+there is no fallback. That hook sees every mouse move, so it is installed only
+while a mouse shortcut is bound, and rejects moves on the message id before
+decoding anything. It swallows the button's up as well as its down.
+
+**Recording a shortcut in Settings suspends every hook and `globalShortcut`**
+(`hotkeys:suspend`). Otherwise the hook swallows the bound key — PrintScreen
+always — before the window sees it, and the box looks dead. Second trap:
+Windows never delivers a `keydown` for PrintScreen to an app, only the `keyup`,
+so `HotkeyInput` records PrintScreen on keyup.
+
 ## Administrator rights are required
 
 `electron-builder.yml` sets `requestedExecutionLevel: requireAdministrator`.
@@ -119,6 +131,11 @@ A tray app that shows nothing at all when you run it looks like it failed.
 
 ## Overlay window
 
+- On Windows use `type: 'toolbar'` as well as `skipTaskbar: true`. Electron 32's
+  `setSkipTaskbar` only calls `ITaskbarList::DeleteTab`; it does not change the
+  window style. `toolbar` sets `WS_EX_TOOLWINDOW` before the first show, so the
+  transparent idle overlay cannot become a black taskbar or Alt+Tab preview
+  when the shell rebuilds its window list. Keep the overlay focusable for Esc.
 - Created ONCE at startup and never destroyed. Building a full-screen window and
   loading the renderer costs a few hundred ms and must not sit on the hotkey path.
 - It is **never hidden**. Chromium produces no frames for a hidden window, so the

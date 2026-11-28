@@ -42,7 +42,10 @@ export const de: Messages = {
   'settings.shortcutConflict': 'Tastenkürzel-Konflikt',
 
   'settings.shortcuts': 'Tastenkürzel',
-  'settings.shortcutsDesc': 'Klicken Sie in ein Feld und drücken Sie die neue Tastenkombination.',
+  'settings.shortcutsDesc':
+    'Klicken Sie in ein Feld und drücken Sie die neue Tastenkombination oder eine mittlere/seitliche Maustaste. Rücktaste löscht sie.',
+  'settings.pressKeys': 'Taste oder Maustaste drücken…',
+  'settings.notSet': 'Nicht festgelegt',
   'settings.selectRegion': 'Bereich auswählen',
   'settings.selectRegionHint': 'Öffnet die Oberfläche, um einen Bereich zu wählen und zu markieren.',
   'settings.fullScreen': 'Vollbild',

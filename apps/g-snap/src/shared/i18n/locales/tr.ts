@@ -42,7 +42,10 @@ export const tr: Messages = {
   'settings.shortcutConflict': 'Kısayol çakışması',
 
   'settings.shortcuts': 'Kısayollar',
-  'settings.shortcutsDesc': 'Kısayol kutusuna tıklayın, ardından yeni kombinasyona basın.',
+  'settings.shortcutsDesc':
+    'Bir kutuya tıklayın, ardından yeni kombinasyona ya da farenin orta/yan tuşuna basın. Backspace temizler.',
+  'settings.pressKeys': 'Bir tuşa veya fare tuşuna basın…',
+  'settings.notSet': 'Atanmadı',
   'settings.selectRegion': 'Alan seç',
   'settings.selectRegionHint': 'Bir alan seçip üzerine çizim yapabilmeniz için katmanı açar.',
   'settings.fullScreen': 'Tüm ekran',

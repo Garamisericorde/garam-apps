@@ -173,6 +173,15 @@
   width: 180px;
 }
 
+.snap-settings__hotkeys {
+  display: flex;
+  gap: var(--sp-2);
+}
+
+.snap-settings__hotkeys .snap-hotkey-input {
+  width: 140px;
+}
+
 .snap-hotkey-input {
   width: 180px;
   text-align: center;

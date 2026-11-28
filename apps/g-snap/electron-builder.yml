@@ -6,8 +6,11 @@ directories:
   output: release
   buildResources: resources
 
+beforePack: ../../tools/management/electron-builder.cjs
+
 files:
   - out/**/*
+  - '!out/garam-management/**/*'
   - package.json
 
 # The tray and window icons are read from disk at runtime through
@@ -16,6 +19,8 @@ files:
 # never shipped and the tray silently fell back to its embedded placeholder
 # ("Tray icon not found ... using the embedded fallback" in the log).
 extraResources:
+  - from: out/garam-management
+    to: garam-management
   - from: resources/icons
     to: icons
 

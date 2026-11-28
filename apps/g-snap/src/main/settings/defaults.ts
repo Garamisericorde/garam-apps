@@ -19,6 +19,8 @@ export function createDefaults(): SnapSettings {
     // (OneDrive, GeForce Experience) already grabbed it the registration
     // fails and Settings shows a warning.
     hotkeyRegion: 'PrintScreen',
+    // Typically a side mouse button. Off until the user picks one.
+    hotkeyRegionAlt: '',
     hotkeyFullscreen: 'Ctrl+PrintScreen',
 
     saveDirectory: join(app.getPath('pictures'), 'G-Snap'),

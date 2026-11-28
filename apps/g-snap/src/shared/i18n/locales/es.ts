@@ -42,7 +42,10 @@ export const es: Messages = {
   'settings.shortcutConflict': 'Conflicto de atajo',
 
   'settings.shortcuts': 'Atajos',
-  'settings.shortcutsDesc': 'Haz clic en un campo de atajo y pulsa la nueva combinación.',
+  'settings.shortcutsDesc':
+    'Haz clic en un campo y pulsa la nueva combinación o un botón central/lateral del ratón. Retroceso lo borra.',
+  'settings.pressKeys': 'Pulsa una tecla o un botón del ratón…',
+  'settings.notSet': 'Sin asignar',
   'settings.selectRegion': 'Seleccionar área',
   'settings.selectRegionHint': 'Abre la capa para elegir un área y anotarla.',
   'settings.fullScreen': 'Pantalla completa',
