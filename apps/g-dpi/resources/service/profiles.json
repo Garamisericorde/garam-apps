@@ -1,0 +1,11 @@
+{
+  "superonline": {
+    "label": "Superonline / Discord-only DPI / existing system DNS",
+    "args": "-5 --blacklist {discordList}"
+  },
+  "vodafone-zapret": {
+    "label": "Vodafone / Zapret2 syndata + AdGuard DoH",
+    "args": "--lua-desync=syndata",
+    "engine": "zapret"
+  }
+}
