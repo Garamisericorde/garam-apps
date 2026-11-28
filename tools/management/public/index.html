@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Garam Device Management</title>
+  <link rel="stylesheet" href="/theme.css">
+  <link rel="stylesheet" href="/panel.css">
+  <script defer src="/panel.js"></script>
+</head>
+<body>
+  <header><strong class="brand">Garam</strong><span>Device Management</span><button id="sign-out" hidden>Sign out</button></header>
+  <main>
+    <form id="sign-in" class="card sign-in">
+      <h1>Sign in</h1>
+      <label for="token">Admin token</label>
+      <input id="token" type="password" required autocomplete="off">
+      <button class="primary">Sign in</button>
+    </form>
+    <p id="error" role="alert" hidden></p>
+    <section id="inventory" hidden>
+      <div class="section-heading"><div><h1>Devices</h1><p id="summary"></p></div><button id="enroll" class="primary">New enrollment code</button></div>
+      <div id="enrollment" class="card" hidden>
+        <label for="code">Enrollment code · expires in 30 minutes</label>
+        <div class="inline"><input id="code" readonly><button id="copy">Copy</button></div>
+      </div>
+      <div class="card table-wrap">
+        <div class="table-heading"><label for="filter">Search devices</label><input id="filter" type="search" placeholder="Device, app, or operating system"></div>
+        <table>
+          <thead><tr><th>Device</th><th>Applications</th><th>Operating system</th><th>Connection</th><th>Last contact</th></tr></thead>
+          <tbody id="devices"></tbody>
+        </table>
+        <p id="empty">No registered devices.</p>
+      </div>
+    </section>
+    <section id="device-detail" hidden>
+      <a class="back-link" href="#inventory">All devices</a>
+      <div class="section-heading"><div><h1 id="device-title"></h1><p id="device-status"></p></div></div>
+      <dl class="card device-facts" id="device-facts"></dl>
+      <h2 class="apps-heading">Applications</h2>
+      <div class="card table-wrap">
+        <table>
+          <thead><tr><th>Application</th><th>Connection</th><th>Last contact</th><th>Controls</th></tr></thead>
+          <tbody id="device-apps"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+  <dialog id="details">
+    <div class="section-heading"><h2 id="details-title">Diagnostics</h2><button id="close">Close</button></div>
+    <p id="details-info"></p>
+    <ol id="logs"></ol>
+  </dialog>
+</body>
+</html>

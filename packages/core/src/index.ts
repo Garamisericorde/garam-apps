@@ -2,6 +2,7 @@ export { SettingsStore, type SettingsStoreOptions } from './settings/SettingsSto
 export { Logger, type LogLevel, type LoggerOptions } from './logging/logger.js'
 export { atomicWrite, readJson, writeJson, exists } from './fs/atomicWrite.js'
 export { handle, invoke, broadcast, on, type IpcContract } from './ipc/typedIpc.js'
+export { startManagedWindowsApp, reportUnsavedWork, isManagementBlocked } from './management/windowsApp.js'
 export {
   userDataDir,
   picturesDir,
