@@ -1,11 +1,11 @@
 import { execFile, spawn } from 'node:child_process'
-import { readFileSync } from 'node:fs'
+import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { promisify } from 'node:util'
 import { app, BrowserWindow, dialog } from 'electron'
 
 type AppId = 'g-snap' | 'g-note' | 'g-vector' | 'g-recorder'
-type Status = { enabled?: boolean; ready?: boolean; check?: boolean }
+type Status = { enabled?: boolean; ready?: boolean; check?: boolean; appVersion?: string }
 type Options = {
   canUpdate?: () => boolean
   beforeRestart?: (updating: boolean) => Promise<boolean | void>
@@ -28,6 +28,77 @@ export function isManagementBlocked(): boolean {
 }
 
 const execute = promisify(execFile)
+
+/** Quotes one argument for a Windows command line (CommandLineToArgvW rules). */
+function quoteArg(arg: string): string {
+  if (arg && !/[\s"]/.test(arg)) return arg
+  let out = '"'
+  let slashes = 0
+  for (const ch of arg) {
+    if (ch === '\\') {
+      slashes++
+      continue
+    }
+    out += ch === '"' ? '\\'.repeat(slashes * 2 + 1) + '"' : '\\'.repeat(slashes) + ch
+    slashes = 0
+  }
+  return out + '\\'.repeat(slashes * 2) + '"'
+}
+
+/**
+ * Starts a process that OUTLIVES this one, hidden. Resolves true once it exists.
+ *
+ * Neither obvious way works for the updater, and each failed silently:
+ *
+ * - `spawn(..., { detached: true })` creates the child with DETACHED_PROCESS,
+ *   i.e. without a console, and Windows PowerShell started like that exits 0
+ *   having run NOTHING. The app quit for an update that never came.
+ * - Without `detached` it runs, but g-snap is started by its logon task, and
+ *   Task Scheduler kills the task's whole process tree when the app exits —
+ *   taking the updater with it before it does anything.
+ *
+ * Both measured with a scratch task: a child that sleeps and then writes a file
+ * never wrote it. A process created through WMI (`Win32_Process.Create`) is
+ * created by the WMI service, outside this process's job, in the caller's
+ * session and with the caller's token — it survived. A plain spawn remains the
+ * fallback for when WMI is unavailable; outside a task it is enough.
+ */
+async function launchIndependent(powershell: string, file: string, args: string[]): Promise<boolean> {
+  const commandLine = [file, ...args].map(quoteArg).join(' ')
+  const helper =
+    '$si = New-CimInstance -ClassName Win32_ProcessStartup -ClientOnly -Property @{ ShowWindow = [uint16]0 }; ' +
+    '$r = Invoke-CimMethod -ClassName Win32_Process -MethodName Create ' +
+    '-Arguments @{ CommandLine = $env:GARAM_LAUNCH; ProcessStartupInformation = $si }; ' +
+    'if ($r.ReturnValue -ne 0) { exit [int]$r.ReturnValue }'
+  try {
+    // The command line travels in the environment, so no quoting is nested.
+    await execute(powershell, ['-NoProfile', '-NonInteractive', '-Command', helper], {
+      env: { ...process.env, GARAM_LAUNCH: commandLine },
+      timeout: 20_000,
+      windowsHide: true,
+    })
+    return true
+  } catch (error) {
+    console.warn('WMI launch failed, falling back to spawn', error instanceof Error ? error.message : error)
+  }
+  try {
+    const child = spawn(file, args, { stdio: 'ignore', windowsHide: true })
+    child.on('error', (error) => console.error('Could not launch the Garam updater', error))
+    child.unref()
+    return true
+  } catch {
+    return false
+  }
+}
+
+/**
+ * How long a handoff to the updater counts as "just happened". Starting again
+ * inside this window with the update still marked ready means the updater never
+ * ran — quitting again would only repeat it, at every start, with nothing in
+ * any log: the app would simply never stay open.
+ */
+const HANDOFF_WINDOW_MS = 10 * 60_000
+
 const embeddedNotice = 'data:text/html;charset=utf-8,' + encodeURIComponent(
   '<!doctype html><meta charset="utf-8"><title>Application disabled</title>' +
     '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'unsafe-inline\'">' +
@@ -63,13 +134,31 @@ export async function startManagedWindowsApp(id: AppId, start: () => void | Prom
     }
   }
 
-  function startInstaller(): void {
-    const child = spawn(powershell, [
+  const handoffPath = join(app.getPath('userData'), 'update-handoff.json')
+
+  function recentHandoff(): boolean {
+    try {
+      const last = JSON.parse(readFileSync(handoffPath, 'utf8')) as { version?: string; at?: number }
+      return last.version === app.getVersion() && typeof last.at === 'number' && Date.now() - last.at < HANDOFF_WINDOW_MS
+    } catch {
+      return false
+    }
+  }
+
+  /** Hands over to the updater, which waits for this process to exit. */
+  async function startInstaller(): Promise<boolean> {
+    const launched = await launchIndependent(powershell, powershell, [
       ...args, '-Mode', 'Apply', '-ParentPid', String(process.pid), '-AppExe', process.execPath,
       ...(process.argv.includes('--hidden') ? ['-HiddenStart'] : []),
-    ], { detached: true, stdio: 'ignore', windowsHide: true })
-    child.on('error', (error) => console.error('Could not launch the Garam updater', error))
-    child.unref()
+    ])
+    if (launched) {
+      try {
+        writeFileSync(handoffPath, JSON.stringify({ version: app.getVersion(), at: Date.now() }))
+      } catch {
+        // Only the loop guard depends on it.
+      }
+    }
+    return launched
   }
 
   function showDisabled(): void {
@@ -106,8 +195,13 @@ export async function startManagedWindowsApp(id: AppId, start: () => void | Prom
       }
     }
     if (update) {
+      // Launched BEFORE quitting, and awaited: a will-quit handler cannot wait
+      // for the WMI round trip, and if the launch fails the app must stay up.
+      if (!(await startInstaller())) {
+        restarting = false
+        return
+      }
       installing = true
-      app.once('will-quit', startInstaller)
     } else {
       app.relaunch()
     }
@@ -184,9 +278,16 @@ export async function startManagedWindowsApp(id: AppId, start: () => void | Prom
   blocked = state.enabled === false
   // Prevent a closed management notice from racing the updater's final quit.
   app.on('before-quit', () => { if (installing) notice?.hide() })
-  if (state.ready) {
+  // A ready flag only means something if THIS version left it and has not
+  // already tried to act on it: a state file written by another version (the
+  // app was installed by hand) or a handoff that just happened would otherwise
+  // make the app quit at every start. The agent's next poll re-decides.
+  const stale = state.appVersion !== undefined && state.appVersion !== app.getVersion()
+  if (state.ready && !stale && !recentHandoff()) {
     await restart(true)
-    return
+    if (restarting) return
+  } else if (state.ready) {
+    console.warn(`Update marked ready but not applied (${stale ? 'state from another version' : 'handoff already attempted'}); starting normally`)
   }
   if (blocked) showDisabled()
   else await launch()

@@ -190,7 +190,11 @@ try {
     $status.enabled = $state.enabled
     # Return policy immediately. Release downloads run in a separate pass.
     if ($Mode -eq 'Poll') {
-      $status.ready = $previous.ready -eq $true
+      # Only a staged release that is really newer than the running version is
+      # ready. A flag left over from before a manual install would otherwise
+      # send the app to an Apply with nothing to do, on every poll.
+      $status.ready = ($previous.ready -eq $true) -and [bool](Get-StagedRelease)
+      if (-not $status.ready) { $state.ready = $false }
       $status.check = $now -ge $state.nextCheck -and (Test-Path -LiteralPath $key)
       Write-ManagementJson $statePath $state
       $status | ConvertTo-Json -Compress

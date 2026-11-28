@@ -130,6 +130,15 @@ Three things bite on Windows, all of them invisible in dev mode:
   script that deletes it, uninstalling leaves it relaunching a deleted app at
   every logon. An app that requires elevation also needs `perMachine: true`,
   or the unelevated uninstaller cannot even stop it.
+- **A process that must outlive the app cannot be a plain child.** The
+  updater handoff (`@garam/core` `windowsApp.ts`) failed both obvious ways,
+  silently: `spawn({ detached: true })` starts Windows PowerShell without a
+  console and it exits 0 having run nothing; without `detached`, an app started
+  by a scheduled task (g-snap's logon task) has its whole tree killed by Task
+  Scheduler as it exits. Either way the app quit for an update and never came
+  back. `launchIndependent` creates it through WMI `Win32_Process.Create`,
+  which is outside the job and in the user's session. Measured with a scratch
+  task before and after.
 - **electron-builder needs symlink privileges** to extract its winCodeSign
   cache, which contains macOS symlinks it does not even need on Windows. Without
   them the build fails with "Cannot create symbolic link". Run the packaging
