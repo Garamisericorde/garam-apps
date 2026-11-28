@@ -1,7 +1,7 @@
 import { BrowserWindow, app, dialog, ipcMain } from 'electron'
 import { join } from 'node:path'
 import { is } from '@electron-toolkit/utils'
-import { Logger, atomicWrite, readJson, resourcePath } from '@garam/core'
+import { Logger, atomicWrite, readJson, resourcePath, startManagedWindowsApp, reportUnsavedWork, isManagementBlocked } from '@garam/core'
 import {
   CHANNELS,
   NOTE_EXTENSION,
@@ -15,6 +15,7 @@ let mainWindow: BrowserWindow | null = null
 let log: Logger
 
 function createWindow(): void {
+  reportUnsavedWork(true)
   mainWindow = new BrowserWindow({
     width: 1200,
     height: 800,
@@ -45,6 +46,9 @@ function createWindow(): void {
 }
 
 function registerIpcHandlers(): void {
+  ipcMain.on(CHANNELS.UNSAVED_WORK, (event, value: unknown) => {
+    if (event.sender === mainWindow?.webContents && typeof value === 'boolean') reportUnsavedWork(value)
+  })
   ipcMain.handle(
     CHANNELS.FILE_SAVE,
     async (_event, filePath: string, data: unknown): Promise<SaveResult> => {
@@ -98,7 +102,7 @@ function registerIpcHandlers(): void {
   })
 }
 
-app.whenReady().then(() => {
+async function start(): Promise<void> {
   log = new Logger()
   log.info(`G-Note ${app.getVersion()} starting (Electron ${process.versions.electron})`)
 
@@ -106,9 +110,21 @@ app.whenReady().then(() => {
   createWindow()
 
   app.on('activate', () => {
-    if (BrowserWindow.getAllWindows().length === 0) createWindow()
+    if (!isManagementBlocked() && BrowserWindow.getAllWindows().length === 0) createWindow()
   })
-})
+}
+
+if (!app.requestSingleInstanceLock()) app.quit()
+else {
+  app.on('second-instance', () => {
+    if (isManagementBlocked()) return
+    if (mainWindow?.isMinimized()) mainWindow.restore()
+    mainWindow?.focus()
+  })
+  void app.whenReady().then(() => startManagedWindowsApp('g-note', start, {
+    setEditorEnabled: (enabled) => { if (enabled) mainWindow?.show(); else mainWindow?.hide() },
+  }))
+}
 
 app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') app.quit()

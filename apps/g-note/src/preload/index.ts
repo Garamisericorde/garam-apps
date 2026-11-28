@@ -11,6 +11,7 @@ import {
  * out; each method is bound to a fixed channel.
  */
 const api = {
+  reportUnsavedWork: (value: boolean): void => ipcRenderer.send(CHANNELS.UNSAVED_WORK, value),
   file: {
     save: (filePath: string, data: unknown): Promise<SaveResult> =>
       ipcRenderer.invoke(CHANNELS.FILE_SAVE, filePath, data),

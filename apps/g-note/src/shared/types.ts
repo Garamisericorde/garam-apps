@@ -4,6 +4,7 @@ export const CHANNELS = {
   FILE_OPEN: 'file:open',
   FILE_SAVE_DIALOG: 'file:save-dialog',
   FILE_OPEN_DIALOG: 'file:open-dialog',
+  UNSAVED_WORK: 'app:unsaved-work',
 } as const
 
 /** File extension for saved notes. */

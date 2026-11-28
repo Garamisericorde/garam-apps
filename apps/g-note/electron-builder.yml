@@ -6,8 +6,14 @@ directories:
   output: release
   buildResources: resources
 
+beforePack: ../../tools/management/electron-builder.cjs
+extraResources:
+  - from: out/garam-management
+    to: garam-management
+
 files:
   - out/**/*
+  - '!out/garam-management/**/*'
   - package.json
 
 win:
