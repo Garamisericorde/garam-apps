@@ -6,14 +6,19 @@ directories:
   output: release
   buildResources: resources
 
+beforePack: ../../tools/management/electron-builder.cjs
+
 files:
   - out/**/*
+  - '!out/garam-management/**/*'
   - package.json
 
 # The window icon is read from disk at runtime through resourcePath(), which
 # points at process.resourcesPath in a packaged app. `files` only covers what
 # goes INTO app.asar, so without this the icon never ships.
 extraResources:
+  - from: out/garam-management
+    to: garam-management
   - from: resources/icons
     to: icons
 

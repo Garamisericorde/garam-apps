@@ -1,7 +1,29 @@
 import { app, BrowserWindow, dialog, ipcMain } from 'electron'
 import { basename, extname } from 'node:path'
 import { readFile } from 'node:fs/promises'
-import { CHANNELS, type PickedImage } from '@shared/types'
+import { randomUUID } from 'node:crypto'
+import { reportUnsavedWork } from '@garam/core'
+import { CHANNELS, EVENTS, type PickedImage } from '@shared/types'
+
+export function requestUpdateCheckpoint(window: BrowserWindow): Promise<boolean> {
+  if (window.isDestroyed()) return Promise.resolve(true)
+  const requestId = randomUUID()
+  return new Promise((resolve) => {
+    function finish(success: boolean): void {
+      clearTimeout(timer)
+      ipcMain.removeListener(CHANNELS.UPDATE_CHECKPOINT_RESULT, onReply)
+      if (!success && !window.isDestroyed()) window.setEnabled(true)
+      resolve(success)
+    }
+    function onReply(event: Electron.IpcMainEvent, id: unknown, saved: unknown): void {
+      if (!window.isDestroyed() && event.sender === window.webContents && id === requestId) finish(saved === true)
+    }
+    const timer = setTimeout(() => finish(false), 15_000)
+    ipcMain.on(CHANNELS.UPDATE_CHECKPOINT_RESULT, onReply)
+    window.setEnabled(false)
+    window.webContents.send(EVENTS.UPDATE_CHECKPOINT, requestId)
+  })
+}
 
 /** What the file dialog offers, and how each maps into a data URL. */
 const IMAGE_TYPES: Record<string, string> = {
@@ -38,6 +60,9 @@ export function registerIpc(): void {
   })
 
   ipcMain.handle(CHANNELS.APP_VERSION, () => app.getVersion())
+  ipcMain.on(CHANNELS.UNSAVED_WORK, (event, value: unknown) => {
+    if (senderWindow(event) && typeof value === 'boolean') reportUnsavedWork(value)
+  })
 
   /**
    * Reads the chosen bitmap here rather than handing the renderer a path.
