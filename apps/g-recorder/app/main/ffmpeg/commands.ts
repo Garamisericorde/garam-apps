@@ -214,7 +214,7 @@ export interface CaptureOptions {
   /** DirectShow device for system audio, when enabled and available */
   systemAudioDevice: string | null
   /**
-   * Take system audio as raw PCM on stdin instead of from a DirectShow device.
+   * Take timestamped PCM in a streaming Matroska envelope on stdin.
    *
    * Windows exposes no loopback device on most machines, so this is the usual
    * case rather than the exception — the renderer captures it through Chromium
@@ -228,14 +228,32 @@ export interface CaptureOptions {
 }
 
 /**
- * Packets FFmpeg may queue per input before it blocks.
- *
- * The default (8) is tiny. When the encoder falls behind for a moment the
- * demuxer thread stalls waiting for room, and a stalled desktop-capture thread
- * shows up as a hitch in whatever is on screen. A deeper queue absorbs the
- * spike instead of pushing it back onto the capture.
+ * A ddagrab packet owns a full-resolution GPU texture. A 512-packet queue can
+ * retain several GB of VRAM while audio is opening or encoding falls behind,
+ * competing with the game's textures. Keep only a few frames in flight.
+ * Blocking this input pauses our capture, not the game producing the desktop.
  */
-const THREAD_QUEUE_SIZE = '512'
+const VIDEO_QUEUE_SIZE = '4'
+
+/** Audio packets are small and need room for scheduling jitter. */
+const AUDIO_QUEUE_SIZE = '512'
+
+/**
+ * FFmpeg otherwise gives each filter graph a worker per logical CPU, even
+ * with NVENC. Limit resize/color conversion too, not just the x264 encoder.
+ */
+const CAPTURE_FILTER_THREADS = '2'
+
+// Correct each source before mixing: amix cannot recover discarded timestamps.
+// first_pts trims audio captured before video opened and pads a late source.
+const CAPTURE_AUDIO_SYNC = 'aresample=async=1000:first_pts=0'
+
+function captureAudioMix(inputs: AudioInput[]): string {
+  const sources = inputs.map((_, i) => `[${i + 1}:a]${CAPTURE_AUDIO_SYNC}[async${i}]`)
+  const labels = inputs.map((_, i) => `[async${i}]`).join('')
+  return sources.join(';') + ';' +
+    `${labels}amix=inputs=${inputs.length}:duration=longest:dropout_transition=0[aout]`
+}
 
 /** One audio source, in the order FFmpeg will see it */
 type AudioInput =
@@ -262,7 +280,11 @@ export function buildCaptureArgs(options: CaptureOptions): string[] {
   // It is how the overlay knows the real frame rate: ddagrab pads its output to
   // the requested rate, so the interesting number is not `fps` but how many of
   // those frames were duplicates.
-  const args: string[] = ['-hide_banner', '-loglevel', 'warning', '-progress', 'pipe:1']
+  const args: string[] = [
+    '-hide_banner', '-loglevel', 'warning', '-progress', 'pipe:1',
+    '-filter_threads', CAPTURE_FILTER_THREADS,
+    '-filter_complex_threads', CAPTURE_FILTER_THREADS,
+  ]
 
   // ── Video input ──
   if (useDdagrab) {
@@ -271,10 +293,15 @@ export function buildCaptureArgs(options: CaptureOptions): string[] {
       `framerate=${settings.fps}`,
       `draw_mouse=${settings.captureCursor ? 1 : 0}`,
     ].join(':')
-    args.push('-thread_queue_size', THREAD_QUEUE_SIZE, '-f', 'lavfi', '-i', `ddagrab=${ddagrab}`)
+    args.push(
+      '-thread_queue_size', VIDEO_QUEUE_SIZE,
+      '-use_wallclock_as_timestamps', '1',
+      '-f', 'lavfi', '-i', `ddagrab=${ddagrab}`,
+    )
   } else {
     args.push(
-      '-thread_queue_size', THREAD_QUEUE_SIZE,
+      '-thread_queue_size', VIDEO_QUEUE_SIZE,
+      '-use_wallclock_as_timestamps', '1',
       '-f', 'gdigrab',
       '-framerate', String(settings.fps),
       '-draw_mouse', settings.captureCursor ? '1' : '0',
@@ -286,15 +313,21 @@ export function buildCaptureArgs(options: CaptureOptions): string[] {
   for (const input of audioInputs) {
     if (input.kind === 'pipe') {
       args.push(
-        '-thread_queue_size', THREAD_QUEUE_SIZE,
-        '-f', input.format.codec,
-        '-ar', String(input.format.sampleRate),
-        '-ac', String(input.format.channels),
+        '-thread_queue_size', AUDIO_QUEUE_SIZE,
+        // Timestamps belong to capture, not pipe arrival. Keep the original
+        // offset from video instead of independently zeroing both inputs.
+        '-isync', '0',
+        '-probesize', '32',
+        '-analyzeduration', '0',
+        '-blocksize', String(1024 * input.format.channels * 2),
+        '-f', 'matroska',
         '-i', 'pipe:0',
       )
     } else {
       args.push(
-        '-thread_queue_size', THREAD_QUEUE_SIZE,
+        '-thread_queue_size', AUDIO_QUEUE_SIZE,
+        '-use_wallclock_as_timestamps', '1',
+        '-isync', '0',
         '-f', 'dshow',
         '-audio_buffer_size', '50',
         '-rtbufsize', '64M',
@@ -309,35 +342,32 @@ export function buildCaptureArgs(options: CaptureOptions): string[] {
     // encoder. Audio still needs its mix, but that graph must not touch video.
     args.push('-map', '0:v:0')
     if (audioInputs.length > 1) {
-      const audioLabels = audioInputs.map((_, i) => `[${i + 1}:a]`).join('')
       args.push(
         '-filter_complex',
-        `${audioLabels}amix=inputs=${audioInputs.length}:duration=longest:dropout_transition=0,` +
-          `aresample=async=1[aout]`,
+        captureAudioMix(audioInputs),
         '-map',
         '[aout]',
       )
     } else if (audioInputs.length === 1) {
-      args.push('-map', '1:a:0', '-af', 'aresample=async=1')
+      args.push('-map', '1:a:0', '-af', CAPTURE_AUDIO_SYNC)
     }
   } else if (audioInputs.length > 1) {
     // Two sources need a mix, so the whole graph goes through -filter_complex
     const videoFilter = buildCaptureVideoFilter(settings, encoder, useDdagrab, options.useCudaZeroCopy)
-    const audioLabels = audioInputs.map((_, i) => `[${i + 1}:a]`).join('')
     const graph =
       `[0:v]${videoFilter}[vout];` +
-      `${audioLabels}amix=inputs=${audioInputs.length}:duration=longest:dropout_transition=0,` +
-      `aresample=async=1[aout]`
+      captureAudioMix(audioInputs)
     args.push('-filter_complex', graph, '-map', '[vout]', '-map', '[aout]')
   } else {
     const videoFilter = buildCaptureVideoFilter(settings, encoder, useDdagrab, options.useCudaZeroCopy)
     args.push('-vf', videoFilter, '-map', '0:v:0')
     if (audioInputs.length === 1) {
-      args.push('-map', '1:a:0', '-af', 'aresample=async=1')
+      args.push('-map', '1:a:0', '-af', CAPTURE_AUDIO_SYNC)
     }
   }
 
   // ── Encoding ──
+  args.push('-fps_mode', 'cfr', '-r', String(settings.fps))
   const gopSize = settings.fps * KEYFRAME_INTERVAL_SECONDS
   args.push(
     ...buildVideoEncodeArgs({
@@ -352,6 +382,9 @@ export function buildCaptureArgs(options: CaptureOptions): string[] {
 
   if (audioInputs.length > 0) {
     args.push('-c:a', 'aac', '-b:a', '160k', '-ar', '48000')
+    // Closing the live pipe is the clean stop signal; stdin carries media and
+    // cannot also accept FFmpeg's interactive 'q' command.
+    if (options.systemAudioPipe) args.push('-shortest')
   } else {
     args.push('-an')
   }

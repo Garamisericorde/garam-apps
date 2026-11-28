@@ -2,6 +2,7 @@ import { app, BrowserWindow, ipcMain, nativeImage, shell } from 'electron'
 import { join, resolve } from 'path'
 import { existsSync, rmSync } from 'fs'
 import { electronApp, is } from '@electron-toolkit/utils'
+import { isManagementBlocked, startManagedWindowsApp } from '@garam/core'
 import { violetSurfaces } from '@garam/theme'
 import { logger } from './logging/logger'
 import { registerSystemAudioHandler } from './audio/SystemAudioBridge'
@@ -40,15 +41,16 @@ if (!app.requestSingleInstanceLock()) {
   logger.info('Another instance is already running, exiting')
   app.quit()
 } else {
-  app.on('second-instance', () => showMainWindow())
-  void start()
+  app.on('second-instance', () => { if (!isManagementBlocked()) showMainWindow() })
+  void app.whenReady().then(() => startManagedWindowsApp('g-recorder', start, {
+    canUpdate: () => !isSaving() && !RecorderService.getInstance().getStatus().isManualRecording,
+    beforeRestart: stopRecorder,
+  }))
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
 
 async function start(): Promise<void> {
-  await app.whenReady()
-
   // Packaged only. Windows resolves a taskbar icon through the AppUserModelID's
   // registered shortcut, which exists once the app is installed — setting the
   // ID without one makes Windows fall back to the host executable's icon and
@@ -97,7 +99,7 @@ async function prepareFfmpeg(): Promise<void> {
     return
   }
 
-  if (!SettingsStore.getInstance().get().autoStartRecording) return
+  if (isQuitting || !SettingsStore.getInstance().get().autoStartRecording) return
 
   try {
     await RecorderService.getInstance().start()
@@ -457,6 +459,11 @@ async function runGuarded(work: Promise<unknown>): Promise<void> {
 
 async function quit(): Promise<void> {
   if (isQuitting) return
+  await stopRecorder()
+  app.quit()
+}
+
+async function stopRecorder(): Promise<void> {
   isQuitting = true
 
   logger.info('Shutting down…')
@@ -469,7 +476,6 @@ async function quit(): Promise<void> {
     logger.warn('Error while stopping the recorder during shutdown', String(err))
   }
 
-  app.quit()
 }
 
 // The tray keeps the app alive after every window is closed.

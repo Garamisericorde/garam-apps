@@ -28,6 +28,8 @@ declare global {
     format?: string
   }
   interface AudioDataFrame {
+    /** Chromium's monotonic capture time, in microseconds (Windows QPC). */
+    timestamp: number
     sampleRate: number
     numberOfChannels: number
     numberOfFrames: number
@@ -151,7 +153,7 @@ function send(frame: AudioDataFrame): void {
     const options = { planeIndex: 0, format: 's16' }
     const buffer = new ArrayBuffer(frame.allocationSize(options))
     frame.copyTo(buffer, options)
-    window.api.systemAudio.sendChunk(buffer)
+    window.api.systemAudio.sendChunk(buffer, frame.timestamp)
   } finally {
     // AudioData holds a hardware buffer; not closing it stalls the track.
     frame.close()

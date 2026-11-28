@@ -24,7 +24,9 @@ export const DEFAULT_SETTINGS: AppSettings = {
   replayLengthSeconds: 120,
   segmentDurationSeconds: 2,
   fps: 60,
-  resolution: '1080p',
+  // Resizing ddagrab frames forces a GPU -> RAM -> GPU round trip on the
+  // pinned FFmpeg build. Capture at native size and resize when exporting.
+  resolution: 'source',
   encoder: 'auto',
   monitorIndex: 0,
   captureCursor: true,

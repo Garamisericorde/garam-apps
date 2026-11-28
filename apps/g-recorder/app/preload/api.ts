@@ -212,7 +212,8 @@ export const api = {
       callback: (format: { sampleRate: number; channels: number }) => void,
     ): (() => void) => subscribe('systemAudio:start', callback),
     onStop: (callback: () => void): (() => void) => subscribe('systemAudio:stop', callback),
-    sendChunk: (pcm: ArrayBuffer): void => ipcRenderer.send('systemAudio:chunk', pcm),
+    sendChunk: (pcm: ArrayBuffer, timestampUs: number): void =>
+      ipcRenderer.send('systemAudio:chunk', pcm, timestampUs),
     reportError: (message: string): void => ipcRenderer.send('systemAudio:error', message),
   },
 

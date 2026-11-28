@@ -221,6 +221,25 @@ budget on a still desktop.
 
 ## When the desktop stops sending frames
 
+The live PCM pipe carries a streaming Matroska envelope with each AudioData's
+original capture timestamp. Chromium and Node/libuv share Windows QPC; the
+bridge maps that clock to epoch milliseconds once per capture. Video uses
+`-use_wallclock_as_timestamps 1`, and audio uses `-isync 0` to retain its offset
+from the first video frame. Never restamp piped audio at arrival or replace its
+timestamps with a sample counter: queued startup audio then plays late, and
+missing chunks shift all subsequent sound. Resample each input before amix
+with `aresample=async=1000:first_pts=0` to trim pre-video sound, pad late starts,
+and preserve gaps. Keep output explicitly CFR.
+
+Skip pipe probing (`-probesize 32 -analyzeduration 0`) and cap reads to one PCM
+packet (`-blocksize 1024 * channels * 2`). **Do not use `-avioflags direct` with
+Matroska**: its header parser needs AVIO's small backward seeks. The earlier raw
+PCM input needed direct reads, but that option breaks the timestamped envelope.
+Keep the small video queue: increasing it hides stalls by retaining full-size
+GPU textures. `tests/audioSync.test.ts` exercises actual FFmpeg encoding and
+replay concat with startup buffering and dropped audio. Set
+`G_RECORDER_TEST_FFMPEG` to run it without the installed Windows binary.
+
 FFmpeg duplicates the last frame when the capture source cannot keep up, to
 hold the output at a constant rate. **The stall watchdog cannot see this**:
 `frame=` goes on rising the whole time, so the capture looks healthy while the
@@ -246,6 +265,13 @@ tell "the capture cannot keep up" from "nothing is happening", and a warning
 that fires whenever the machine is quiet teaches people to ignore it.
 
 ## The poll loop must not block
+
+The recording badge must not poll or repeatedly change the desktop window
+stack. Set its always-on-top level once before showing it; destroy the window
+when the badge is disabled so no transparent compositor surface or renderer
+remains. Readiness callbacks from a destroyed badge must never show a newer
+replacement before it is ready. An overlay changing the window stack can
+affect a game's presentation even when capture itself never restarts.
 
 The buffer's once-a-second poll runs on the process that also pumps window and
 input messages, so **any synchronous file call there is felt as the whole app

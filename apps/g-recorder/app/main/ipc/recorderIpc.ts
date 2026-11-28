@@ -48,8 +48,8 @@ export function registerRecorderIpc(): void {
 
   // Raw PCM from the renderer's loopback capture. `on`, not `handle`: this
   // fires many times a second and has nothing to return.
-  ipcMain.on('systemAudio:chunk', (_event, pcm: ArrayBuffer) => {
-    receiveSystemAudioChunk(Buffer.from(pcm))
+  ipcMain.on('systemAudio:chunk', (_event, pcm: ArrayBuffer, timestampUs: number) => {
+    receiveSystemAudioChunk(Buffer.from(pcm), timestampUs)
   })
 
   ipcMain.on('systemAudio:error', (_event, message: string) => {

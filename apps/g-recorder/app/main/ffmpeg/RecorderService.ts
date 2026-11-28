@@ -611,6 +611,7 @@ export class RecorderService {
       d3d11Direct: useD3d11Direct,
       zeroCopy: caps.hasCudaZeroCopy,
       monitorIndex: settings.monitorIndex,
+      resolution: settings.resolution,
       systemAudio: systemAudioPipe ? 'loopback (renderer)' : (systemAudioDevice ?? 'none'),
       micDevice,
     })
@@ -1085,9 +1086,11 @@ function gracefulStop(proc: ChildProcess): Promise<void> {
 
     proc.on('close', finish)
 
-    // 'q' on stdin is FFmpeg's clean-shutdown signal; it flushes the MP4 moov atom
+    // A media pipe owns stdin: EOF plus -shortest stops capture cleanly.
+    // Writing 'q' there would corrupt the Matroska stream, not stop FFmpeg.
     if (proc.stdin && !proc.stdin.destroyed) {
-      proc.stdin.write('q\n', () => proc.stdin?.end())
+      if (proc.spawnargs.includes('pipe:0')) proc.stdin.end()
+      else proc.stdin.write('q\n', () => proc.stdin?.end())
     } else {
       proc.kill()
     }

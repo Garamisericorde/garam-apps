@@ -1,6 +1,7 @@
 import { desktopCapturer, session } from 'electron'
 import type { BrowserWindow } from 'electron'
 import { logger } from '../logging/logger'
+import { pcmStreamHeader, timestampedPcmChunk } from './TimestampedPcm'
 
 /**
  * System audio capture, routed through Chromium instead of FFmpeg.
@@ -57,7 +58,10 @@ let _window: BrowserWindow | null = null
 /** Screen to attach the loopback audio to, resolved before the request is made */
 let _screenSource: Electron.DesktopCapturerSource | null = null
 let _sink: ChunkSink | null = null
-let _pending: Buffer[] = []
+let _pending: { pcm: Buffer; timestampUs: number }[] = []
+let _capturing = false
+/** Map Windows QPC (shared by Chromium and Node/libuv) to FFmpeg's wall clock. */
+let _clockOffsetMs = 0
 let _firstChunk: (() => void) | null = null
 /** Format the renderer reported for the audio actually flowing */
 let _format: SystemAudioFormat = REQUESTED_FORMAT
@@ -112,6 +116,8 @@ export async function startSystemAudio(): Promise<SystemAudioFormat | null> {
 
   _pending = []
   _sink = null
+  _capturing = true
+  _clockOffsetMs = Date.now() - Number(process.hrtime.bigint()) / 1_000_000
 
   // Resolved up front so the request handler can answer without awaiting.
   try {
@@ -206,14 +212,16 @@ async function waitForRendererEntry(): Promise<boolean> {
   return false
 }
 
-/** Attach the destination for PCM, flushing anything captured while waiting */
+/** Attach the destination for timestamped PCM, including the stream header. */
 export function pipeSystemAudioTo(sink: ChunkSink): void {
+  sink(pcmStreamHeader(_format.sampleRate, _format.channels))
   _sink = sink
-  for (const chunk of _pending) sink(chunk)
+  for (const chunk of _pending) writeChunk(chunk.pcm, chunk.timestampUs)
   _pending = []
 }
 
 export function stopSystemAudio(): void {
+  _capturing = false
   _sink = null
   _pending = []
   _firstChunk = null
@@ -221,20 +229,25 @@ export function stopSystemAudio(): void {
 }
 
 /** Called by the IPC layer for every PCM chunk the renderer sends */
-export function receiveSystemAudioChunk(chunk: Buffer): void {
+export function receiveSystemAudioChunk(chunk: Buffer, timestampUs: number): void {
+  if (!_capturing || !Number.isFinite(timestampUs) || timestampUs < 0) return
   _firstChunk?.()
 
   if (_sink) {
-    _sink(chunk)
+    writeChunk(chunk, timestampUs)
     return
   }
 
   // Hold at most a second of audio; beyond that the recording is not running
   // and the chunks are only a leak waiting to happen.
   const maxPending = _format.sampleRate * _format.channels * 2
-  _pending.push(chunk)
-  let held = _pending.reduce((sum, c) => sum + c.length, 0)
+  _pending.push({ pcm: chunk, timestampUs })
+  let held = _pending.reduce((sum, c) => sum + c.pcm.length, 0)
   while (held > maxPending && _pending.length > 1) {
-    held -= _pending.shift()?.length ?? 0
+    held -= _pending.shift()?.pcm.length ?? 0
   }
+}
+
+function writeChunk(pcm: Buffer, timestampUs: number): void {
+  _sink?.(timestampedPcmChunk(pcm, _clockOffsetMs + timestampUs / 1000))
 }

@@ -140,7 +140,7 @@ export default function SettingsPage(): JSX.Element {
             value={settings.resolution}
             onChange={(value) => void save({ resolution: value as AppSettings['resolution'] })}
             options={[
-              { value: 'source', label: 'Source' },
+                { value: 'source', label: 'Source (recommended for gaming)' },
               { value: '720p', label: '720p' },
               { value: '1080p', label: '1080p' },
               { value: '1440p', label: '1440p' },

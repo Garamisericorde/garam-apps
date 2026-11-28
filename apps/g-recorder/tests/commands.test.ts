@@ -122,14 +122,50 @@ describe('buildCaptureArgs', () => {
 
   const LOOPBACK = { sampleRate: 48_000, channels: 2, codec: 's16le' }
 
+  it.each([true, false])('uses a shared video clock and constant output rate (DXGI: %s)', (useDdagrab) => {
+    const args = buildCaptureArgs({ ...base, useDdagrab, systemAudioPipe: LOOPBACK })
+    const videoArgs = args.slice(0, args.indexOf('-i') + 2)
+    const pipeArgs = args.slice(args.indexOf('-i') + 2, args.indexOf('pipe:0') + 1)
+    expect(valueAfter(videoArgs, '-use_wallclock_as_timestamps')).toBe('1')
+    // Restamping audio when it reaches the pipe would reintroduce latency.
+    expect(pipeArgs).not.toContain('-use_wallclock_as_timestamps')
+    expect(valueAfter(pipeArgs, '-isync')).toBe('0')
+    expect(valueAfter(args, '-fps_mode')).toBe('cfr')
+    expect(valueAfter(args, '-r')).toBe(String(base.settings.fps))
+  })
+
   describe('system audio over the stdin pipe', () => {
-    it('declares the raw PCM format, since a pipe carries no header', () => {
+    it.each([1, 2])('reads live PCM promptly without probing (%i channels)', (channels) => {
+      const args = buildCaptureArgs({
+        ...base, systemAudioPipe: { ...LOOPBACK, channels }, micDevice: 'Microphone',
+      })
+      const videoEnd = args.indexOf('-i') + 2
+      const pipeEnd = args.indexOf('pipe:0') + 1
+      const pipeArgs = args.slice(videoEnd, pipeEnd)
+      expect(valueAfter(pipeArgs, '-probesize')).toBe('32')
+      expect(valueAfter(pipeArgs, '-analyzeduration')).toBe('0')
+      // Matroska needs AVIO's small backward seeks to parse its header.
+      expect(pipeArgs).not.toContain('-avioflags')
+      expect(valueAfter(pipeArgs, '-blocksize')).toBe(String(1024 * channels * 2))
+      expect(args.slice(0, videoEnd)).not.toContain('-avioflags')
+      expect(args.slice(pipeEnd)).not.toContain('-avioflags')
+    })
+
+    it('keeps pipe read options off DirectShow inputs', () => {
+      const args = buildCaptureArgs({ ...base, systemAudioDevice: 'Stereo Mix', micDevice: 'Mic' })
+      expect(args).not.toContain('-avioflags')
+      expect(args).not.toContain('-probesize')
+      expect(args).not.toContain('-blocksize')
+    })
+
+    it('reads PCM with capture timestamps from the Matroska envelope', () => {
       const args = buildCaptureArgs({ ...base, systemAudioPipe: LOOPBACK })
       expect(valueAfter(args, '-f')).toBeDefined()
       expect(args).toContain('pipe:0')
-      expect(args).toContain('s16le')
-      expect(valueAfter(args, '-ar')).toBe('48000')
-      expect(valueAfter(args, '-ac')).toBe('2')
+      expect(args).toContain('matroska')
+      expect(valueAfter(args, '-isync')).toBe('0')
+      expect(valueAfter(args, '-af')).toBe('aresample=async=1000:first_pts=0')
+      expect(args).toContain('-shortest')
       expect(args).toContain('1:a:0')
       expect(args).not.toContain('-an')
     })
@@ -142,7 +178,9 @@ describe('buildCaptureArgs', () => {
       })
       const graph = valueAfter(args, '-filter_complex') ?? ''
 
-      expect(graph).toContain('[1:a][2:a]amix=inputs=2')
+      expect(graph).toContain('[async0][async1]amix=inputs=2')
+      expect(graph).toContain('[1:a]aresample=async=1000:first_pts=0[async0]')
+      expect(graph).toContain('[2:a]aresample=async=1000:first_pts=0[async1]')
       // Input 1 is the pipe, input 2 the microphone — the order the maps assume
       expect(args.indexOf('pipe:0')).toBeLessThan(args.indexOf('audio=Microphone'))
     })
@@ -215,7 +253,7 @@ describe('buildCaptureArgs', () => {
       })
       const graph = valueAfter(args, '-filter_complex') ?? ''
 
-      expect(graph).toContain('[1:a][2:a]amix=inputs=2')
+      expect(graph).toContain('[async0][async1]amix=inputs=2')
       // The moment [0:v] enters the graph the frames leave the GPU
       expect(graph).not.toContain('[0:v]')
       expect(args).toContain('0:v:0')
@@ -288,15 +326,40 @@ describe('buildCaptureArgs', () => {
     expect(valueAfter(args, '-threads')).toBe('6')
   })
 
-  it('gives every input a queue deep enough to absorb an encoder stall', () => {
-    const args = buildCaptureArgs({ ...base, systemAudioDevice: 'Stereo Mix', micDevice: 'Mic' })
-    // One per input: video plus the two audio devices. A blocked demuxer thread
-    // stalls the desktop capture, which the user sees as a hitch in the game.
-    const queues = args.filter((a) => a === '-thread_queue_size')
-    expect(queues).toHaveLength(3)
-    for (let i = 0; i < args.length; i++) {
-      if (args[i] === '-thread_queue_size') expect(Number(args[i + 1])).toBeGreaterThan(8)
-    }
+  it.each([true, false])('bounds video memory separately from audio queues (DXGI: %s)', (useDdagrab) => {
+    const args = buildCaptureArgs({
+      ...base, useDdagrab, systemAudioPipe: LOOPBACK, micDevice: 'Mic',
+    })
+    const queues = args.flatMap((arg, i) => arg === '-thread_queue_size' ? [Number(args[i + 1])] : [])
+    expect(queues).toEqual([4, 512, 512])
+  })
+
+  it('also bounds the DirectShow loopback queue', () => {
+    const args = buildCaptureArgs({ ...base, systemAudioDevice: 'Stereo Mix' })
+    const queues = args.flatMap((arg, i) => arg === '-thread_queue_size' ? [Number(args[i + 1])] : [])
+    expect(queues).toEqual([4, 512])
+  })
+
+  it.each([null, 'Mic'])('limits resize workers with NVENC, including mixed audio (%s)', (micDevice) => {
+    const args = buildCaptureArgs({
+      ...base,
+      encoder: 'nvenc',
+      settings: settings({ resolution: '1080p' }),
+      systemAudioPipe: LOOPBACK,
+      micDevice,
+    })
+    // -threads only caps x264. Both filter graph types need their own limit.
+    expect(valueAfter(args, '-filter_threads')).toBe('2')
+    expect(valueAfter(args, '-filter_complex_threads')).toBe('2')
+    const filter = valueAfter(args, micDevice ? '-filter_complex' : '-vf') ?? ''
+    expect(filter).toContain('scale=-2:1080')
+  })
+
+  it('defaults to native resolution so a new buffer can use direct GPU capture', () => {
+    expect(DEFAULT_SETTINGS.resolution).toBe('source')
+    const args = buildCaptureArgs({ ...base, encoder: 'nvenc', useD3d11Direct: true })
+    expect(args).not.toContain('-vf')
+    expect(args.join(' ')).not.toContain('hwdownload')
   })
 
   it('asks for a progress stream — the overlay reads its frame rate from it', () => {
@@ -307,6 +370,7 @@ describe('buildCaptureArgs', () => {
   it('records silence when no audio device is selected', () => {
     const args = buildCaptureArgs(base)
     expect(args).toContain('-an')
+    expect(args).not.toContain('-shortest')
     expect(args).not.toContain('dshow')
   })
 
@@ -326,7 +390,7 @@ describe('buildCaptureArgs', () => {
     })
     const graph = valueAfter(args, '-filter_complex') ?? ''
 
-    expect(graph).toContain('[1:a][2:a]amix=inputs=2')
+    expect(graph).toContain('[async0][async1]amix=inputs=2')
     expect(graph).toContain('[vout]')
     expect(graph).toContain('[aout]')
     // -vf and -filter_complex cannot both drive the same stream

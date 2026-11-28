@@ -5,8 +5,11 @@ directories:
   output: release
   buildResources: resources
 
+beforePack: ../../tools/management/electron-builder.cjs
+
 files:
   - out/**/*
+  - '!out/garam-management/**/*'
 
 # koffi ships its binary as @koromix/koffi-win32-x64/**/koffi.node, and a .node
 # file cannot be loaded from inside app.asar — it packs happily and then the
@@ -16,6 +19,8 @@ asarUnpack:
   - "**/@koromix/**"
 
 extraResources:
+  - from: out/garam-management
+    to: garam-management
   # FFmpeg is optional at package time — the app downloads it on first run when
   # this folder is empty, which keeps the installer small.
   - from: resources/ffmpeg

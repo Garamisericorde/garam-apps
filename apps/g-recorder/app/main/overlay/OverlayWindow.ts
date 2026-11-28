@@ -21,16 +21,12 @@ const MARGIN = 4
  */
 const TOP_OFFSET = 18
 
-/** How often to re-claim the top of the window stack while visible */
-const ON_TOP_REASSERT_MS = 2_000
-
 /**
  * A small always-on-top dot showing whether capture is running. It is
  * click-through, so it never gets in the way of whatever is being recorded.
  */
 export class OverlayWindow {
   private win: BrowserWindow | null = null
-  private keepOnTop: ReturnType<typeof setInterval> | null = null
 
   create(): void {
     if (this.win && !this.win.isDestroyed()) return
@@ -65,15 +61,12 @@ export class OverlayWindow {
     })
 
     // Mouse events pass straight through to whatever is underneath
-    this.win.setIgnoreMouseEvents(true)
-    this.assertOnTop()
-
-    // A game going fullscreen re-orders the window stack and drops the badge
-    // behind it, permanently — Windows does not put it back. Re-asserting on a
-    // slow timer costs nothing and is what keeps it visible across alt-tabs and
-    // mode changes. Note this cannot win against *exclusive* fullscreen, which
-    // bypasses the desktop compositor entirely; borderless is the fix there.
-    this.keepOnTop = setInterval(() => this.assertOnTop(), ON_TOP_REASSERT_MS)
+    const win = this.win
+    win.setIgnoreMouseEvents(true)
+    // Configure stacking once, before showing the window. Reasserting it on a
+    // timer needlessly changes the desktop window stack while a game presents.
+    // The native always-on-top flag maintains the badge without that polling.
+    this.configureStacking()
 
     if (is.dev && process.env['ELECTRON_RENDERER_URL']) {
       void this.win.loadURL(`${process.env['ELECTRON_RENDERER_URL']}#/overlay`)
@@ -81,9 +74,15 @@ export class OverlayWindow {
       void this.win.loadFile(join(__dirname, '../renderer/index.html'), { hash: '/overlay' })
     }
 
-    this.win.once('ready-to-show', () => {
-      this.win?.showInactive()
+    win.once('ready-to-show', () => {
+      // Disabling the badge while it loads must not show a replacement window
+      // when the old renderer eventually finishes.
+      if (this.win !== win || win.isDestroyed()) return
+      win.showInactive()
       logger.info('Overlay window shown')
+    })
+    win.once('closed', () => {
+      if (this.win === win) this.win = null
     })
   }
 
@@ -94,29 +93,27 @@ export class OverlayWindow {
    * clears borderless-fullscreen games; setVisibleOnAllWorkspaces keeps it from
    * being left behind on a virtual-desktop switch.
    */
-  private assertOnTop(): void {
-    if (!this.win || this.win.isDestroyed() || !this.win.isVisible()) return
+  private configureStacking(): void {
+    if (!this.win || this.win.isDestroyed()) return
     this.win.setAlwaysOnTop(true, 'screen-saver')
     this.win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true })
   }
 
-  /** Show or hide the badge without tearing the window down */
+  /** A disabled badge owns no transparent compositor surface or renderer. */
   setVisible(visible: boolean): void {
     if (visible) {
-      if (!this.win || this.win.isDestroyed()) {
-        this.create()
-        return
-      }
-      this.win.showInactive()
+      this.create()
       return
     }
-    this.win?.hide()
+    this.destroy()
   }
 
   destroy(): void {
-    if (this.keepOnTop) clearInterval(this.keepOnTop)
-    this.keepOnTop = null
-    if (this.win && !this.win.isDestroyed()) this.win.destroy()
+    const win = this.win
     this.win = null
+    if (win && !win.isDestroyed()) {
+      win.destroy()
+      logger.info('Overlay window destroyed')
+    }
   }
 }

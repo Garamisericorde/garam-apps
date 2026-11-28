@@ -16,7 +16,9 @@
 !macro customInstall
   ; Start the app as soon as it is installed. This first run is what registers
   ; launch-at-startup and starts the replay buffer.
-  Exec '"$INSTDIR\${APP_EXECUTABLE_FILENAME}"'
+  ${ifNot} ${isUpdated}
+    Exec '"$INSTDIR\${APP_EXECUTABLE_FILENAME}"'
+  ${endIf}
 !macroend
 
 !macro customUnInit
@@ -34,6 +36,8 @@
   ; deleted because the value is named after app.getName(), which resolves to
   ; productName when the packaged package.json carries one and to name when it
   ; does not — a detail that must not decide whether an uninstall is clean.
-  DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "G-Recorder"
-  DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "g-recorder"
+  ${ifNot} ${isUpdated}
+    DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "G-Recorder"
+    DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "g-recorder"
+  ${endIf}
 !macroend
