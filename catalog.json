@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "publishedAt": "2026-11-28T21:00:56.738Z",
+  "publishedAt": "2026-11-30T09:49:24.261Z",
   "apps": [
     {
       "id": "g-dpi",
@@ -58,16 +58,16 @@
       "id": "g-snap",
       "name": "G-Snap",
       "description": "Screen capture, annotation and quick sharing",
-      "version": "0.2.3",
-      "sizeBytes": 83644314,
+      "version": "0.2.5",
+      "sizeBytes": 83639318,
       "default": true,
       "requires": [
         "webview2:false"
       ],
       "installer": {
-        "fileName": "G-Snap-0.2.3-setup.exe",
-        "url": "https://github.com/Garamisericorde/garam-apps/releases/download/g-snap-v0.2.3/G-Snap-0.2.3-setup.exe",
-        "sha256": "1e30d5d1ae65d4114d1ea99ddeb559d68eee511696d1a0996a78d6bde9cc0209",
+        "fileName": "G-Snap-0.2.5-setup.exe",
+        "url": "https://github.com/Garamisericorde/garam-apps/releases/download/g-snap-v0.2.5/G-Snap-0.2.5-setup.exe",
+        "sha256": "db0d0284fe08c655f172837a918439c61c78e884fd65522a174f90d02befa183",
         "kind": "exe",
         "silentArgs": [
           "/S"
