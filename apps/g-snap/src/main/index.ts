@@ -9,7 +9,7 @@ import { HotkeyManager } from './hotkeys/HotkeyManager.js'
 import { TrayController } from './tray/TrayController.js'
 import { SaveService } from './output/SaveService.js'
 import { registerIpc } from './ipc/registerIpc.js'
-import { captureActiveDisplayImage } from './capture/ScreenCapture.js'
+import { captureActiveDisplayImage, lastGdiError } from './capture/ScreenCapture.js'
 import { setLaunchAtStartup } from './settings/startup.js'
 import { ffiFailure } from './native/ffi.js'
 import { setLocale } from '@shared/i18n/index.js'
@@ -39,10 +39,12 @@ let settingsWindow: SettingsWindowController
 let hotkeys: HotkeyManager
 let tray: TrayController
 let saver: SaveService
+/** Set until bootstrap has finished; second launches before that land here. */
+let ready = false
+/** A second launch asked for Settings before there was a window to show. */
+let showSettingsWhenReady = false
 
 async function bootstrap(): Promise<void> {
-  log = new Logger({ level: 'debug', keepFiles: 15 })
-  log.info(`G-Snap ${app.getVersion()} starting (Electron ${process.versions.electron})`)
 
   // Losing the FFI is survivable but changes how the app behaves, so say it
   // once, here, rather than leaving the user to wonder why capture got slow and
@@ -111,7 +113,8 @@ async function bootstrap(): Promise<void> {
   // else — the Start menu shortcut, the desktop icon, the launch the installer
   // performs — is a person asking for the app, and a tray app that shows
   // absolutely nothing when you run it looks like it failed to start.
-  if (!process.argv.includes('--hidden')) settingsWindow.show()
+  ready = true
+  if (!process.argv.includes('--hidden') || showSettingsWhenReady) settingsWindow.show()
 
   log.info('Ready — capture from the tray icon or a hotkey')
 }
@@ -133,7 +136,9 @@ async function captureFullscreen(): Promise<void> {
   try {
     const image = await captureActiveDisplayImage()
     const capturedAt = Date.now()
-    log.debug(`Full-screen image captured in ${capturedAt - started} ms`)
+    const size = image.getSize()
+    log.debug(`Full-screen image captured in ${capturedAt - started} ms (${size.width}x${size.height})`)
+    if (lastGdiError) log.warn(`GDI full-screen capture unavailable: ${lastGdiError}`)
     const result = saver.copyToClipboardDirect(image)
     log.debug(`Full-screen clipboard write: ok=${result.ok} duration=${Date.now() - capturedAt}ms`)
   } catch (err) {
@@ -223,13 +228,31 @@ if (!gotLock) {
   app.quit()
 } else {
   app.whenReady().then(async () => {
+    // Before the management layer: it may quit this launch to install an
+    // update, and that has to be in the log rather than a silent exit.
+    log = new Logger({ level: 'debug', keepFiles: 15 })
+    log.info(`G-Snap ${app.getVersion()} starting (Electron ${process.versions.electron})`)
 
     electronApp.setAppUserModelId('com.garam.g-snap')
-    await startManagedWindowsApp('g-snap', bootstrap, { canUpdate: () => !overlay?.isCapturing })
+    await startManagedWindowsApp('g-snap', bootstrap, {
+      // Not while the user is capturing or has Settings open: either way they
+      // are using the app, and it would vanish under them.
+      canUpdate: () => !overlay?.isCapturing && !settingsWindow?.window,
+      applyAtStartupOnlyWhenHidden: true,
+      log: (level, message) => log[level](message),
+    })
   })
 
   app.on('second-instance', () => {
-    if (!isManagementBlocked()) settingsWindow?.show()
+    if (isManagementBlocked()) return
+    // Before bootstrap has finished there is no window to show yet; without
+    // this the second launch exits and nothing at all appears.
+    if (!ready) {
+      showSettingsWhenReady = true
+      log?.info('Second launch before startup finished; Settings opens when ready')
+      return
+    }
+    settingsWindow.show()
   })
 }
 
@@ -283,6 +306,3 @@ process.on('unhandledRejection', (reason) => {
   log?.error('Unhandled rejection', reason instanceof Error ? reason : new Error(String(reason)))
 })
 
-process.on('unhandledRejection', (reason) => {
-  log?.error('Unhandled promise rejection', reason)
-})

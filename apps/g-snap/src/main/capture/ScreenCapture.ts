@@ -195,19 +195,45 @@ ${err.stack ?? ''}` : String(err)
  * all here — nothing is ever resampled.
  */
 export async function captureActiveDisplayImage(): Promise<Electron.NativeImage> {
-  // Fast path: one BitBlt, then wrap the raw pixels without any encode step.
-  try {
-    const frame = captureVirtualScreen()
-    return nativeImage.createFromBitmap(frame.data, {
-      width: frame.width,
-      height: frame.height,
-    })
-  } catch (err) {
-    lastGdiError = err instanceof Error ? err.message : String(err)
-  }
-
   const cursor = screen.getCursorScreenPoint()
   const display = screen.getDisplayNearestPoint(cursor)
+
+  // Fast path: one BitBlt of the desktop, cropped to this display. GDI covers
+  // EVERY monitor, and the shortcut's contract is the one under the cursor.
+  try {
+    lastGdiError = null
+    const frame = captureVirtualScreen()
+
+    // Same independent-flip check as the region path: a game handed straight
+    // to the display reads back as a flat rectangle while the rest looks fine.
+    if (isFullscreenAppInForeground(frame.width, frame.height, overlayHwnd)) {
+      const rect = foregroundWindowRect()
+      if (rect && regionIsUniform(frame.data, frame.width, frame.height, rect, frame.bounds)) {
+        throw new Error('full-screen app rendered outside DWM composition (independent flip)')
+      }
+    }
+
+    const image = nativeImage.createFromBitmap(frame.data, { width: frame.width, height: frame.height })
+    // Physical pixels, integer by construction: a crop, never a resample.
+    const physical = screen.dipToScreenRect(null, display.bounds)
+    const crop = {
+      x: physical.x - frame.bounds.x,
+      y: physical.y - frame.bounds.y,
+      width: physical.width,
+      height: physical.height,
+    }
+    if (crop.x === 0 && crop.y === 0 && crop.width === frame.width && crop.height === frame.height) {
+      return image
+    }
+    if (crop.x < 0 || crop.y < 0 || crop.x + crop.width > frame.width || crop.y + crop.height > frame.height) {
+      throw new Error(`Display ${display.id} lies outside the captured desktop`)
+    }
+    return image.crop(crop)
+  } catch (err) {
+    lastGdiError = err instanceof Error ? err.message : String(err)
+    console.warn('[capture] GDI full-screen path failed, falling back:', lastGdiError)
+  }
+
   const native = nativePixelSize(display.bounds, display.scaleFactor)
 
   const sources = await desktopCapturer.getSources({

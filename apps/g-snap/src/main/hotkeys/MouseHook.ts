@@ -80,7 +80,7 @@ export interface MouseBinding {
 export class MouseHook {
   private handle: unknown = null
   /** Held so the JS callback is not garbage collected while native code owns it. */
-  private callback: unknown = null
+  private callback: ReturnType<Win32['koffi']['register']> | null = null
   private bindings: MouseBinding[] = []
   /** Buttons whose down we swallowed; their up must be swallowed too. */
   private readonly held = new Set<MouseButtonName>()
@@ -129,7 +129,8 @@ export class MouseHook {
 
       this.handle = api.SetWindowsHookExW(WH_MOUSE_LL, this.callback, null, 0)
       if (!this.handle) {
-        this.callback = null
+        this.handle = null
+        this.dispose()
         return false
       }
       return true
@@ -175,11 +176,23 @@ export class MouseHook {
   }
 
   dispose(): void {
+    const api = this.handle || this.callback ? win32() : null
     if (this.handle) {
       try {
-        win32()?.UnhookWindowsHookEx(this.handle)
+        api?.UnhookWindowsHookEx(this.handle)
       } catch {
         // Nothing useful to do if the unhook fails during shutdown.
+      }
+    }
+    // koffi keeps a bounded table of registered callbacks. Dropping the JS
+    // reference does not free the slot, and every suspend/resume (each shortcut
+    // recorded in Settings) registers a new one — so release it explicitly, or
+    // the hook eventually cannot be installed at all.
+    if (this.callback) {
+      try {
+        api?.koffi.unregister(this.callback)
+      } catch {
+        // Already gone.
       }
     }
     this.handle = null

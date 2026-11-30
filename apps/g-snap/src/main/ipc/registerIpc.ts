@@ -1,6 +1,8 @@
 import { t } from '@shared/i18n/index.js'
 import { BrowserWindow, app, dialog, ipcMain, shell } from 'electron'
 import type { Logger, SettingsStore } from '@garam/core'
+import { mkdir } from 'node:fs/promises'
+import { resolve } from 'node:path'
 import { CHANNELS, EVENTS, type CommitRequest, type CommitResult, type SnapSettings } from '@shared/types'
 import type { OverlayController } from '../overlay/OverlayWindow.js'
 import type { SaveService } from '../output/SaveService.js'
@@ -121,12 +123,22 @@ export function registerIpc(deps: IpcDeps): void {
   ipcMain.handle(CHANNELS.APP_OPEN_PATH, async (_event, target: string) => {
     if (typeof target !== 'string' || !target) return
 
-    // Reveal files in Explorer; open folders directly.
+    // This process is elevated, and `shell.openPath` RUNS what it is given —
+    // an .exe would start as administrator with no prompt. So the renderer
+    // never chooses what gets opened:
+    // - an image is only revealed in Explorer, which executes nothing;
+    // - the one thing ever opened is the configured save folder.
     if (/\.(png|jpe?g)$/i.test(target)) {
       shell.showItemInFolder(target)
-    } else {
-      await shell.openPath(target)
+      return
     }
+    const folder = resolve(settings.get('saveDirectory'))
+    if (resolve(target).toLowerCase() !== folder.toLowerCase()) {
+      log.warn(`Refused to open a path that is not the save folder: ${target}`)
+      return
+    }
+    await mkdir(folder, { recursive: true }).catch(() => undefined)
+    await shell.openPath(folder)
   })
 
   ipcMain.handle(CHANNELS.APP_VERSION, () => app.getVersion())

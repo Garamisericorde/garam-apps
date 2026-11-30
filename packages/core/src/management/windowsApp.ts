@@ -10,6 +10,20 @@ type Options = {
   canUpdate?: () => boolean
   beforeRestart?: (updating: boolean) => Promise<boolean | void>
   setEditorEnabled?: (enabled: boolean) => void
+  /**
+   * Apply an update staged by an earlier run at startup only when the app was
+   * started with `--hidden` (a tray start nobody is watching). Any other launch
+   * is a person asking for the app; quitting it before a window exists looks
+   * exactly like an app that does not open. The update then waits for a poll
+   * that finds `canUpdate()` true.
+   */
+  applyAtStartupOnlyWhenHidden?: boolean
+  /**
+   * Where management decisions are written. The app's own logger, so a quit for
+   * an update is explained in the log the user sends rather than in a console
+   * nobody sees in a packaged build.
+   */
+  log?: (level: 'info' | 'warn', message: string) => void
 }
 
 let blocked = false
@@ -117,6 +131,12 @@ export async function startManagedWindowsApp(id: AppId, start: () => void | Prom
   const script = join(process.resourcesPath, 'garam-management', 'agent.ps1')
   const powershell = join(process.env['SystemRoot'] ?? 'C:/Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe')
   const args = ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', script, '-AppId', id, '-Version', app.getVersion()]
+  const log = (level: 'info' | 'warn', message: string): void => {
+    if (options.log) options.log(level, message)
+    else if (level === 'warn') console.warn(message)
+    else console.info(message)
+  }
+  const hiddenStart = process.argv.includes('--hidden')
   const events = new Set<string>(['started'])
   let starting = false
   let started = false
@@ -147,10 +167,16 @@ export async function startManagedWindowsApp(id: AppId, start: () => void | Prom
 
   /** Hands over to the updater, which waits for this process to exit. */
   async function startInstaller(): Promise<boolean> {
+    // An app that was already up when the update arrived was sitting in the
+    // tray; bring it back the same way instead of popping a window unasked.
+    const relaunchHidden = hiddenStart || started
     const launched = await launchIndependent(powershell, powershell, [
       ...args, '-Mode', 'Apply', '-ParentPid', String(process.pid), '-AppExe', process.execPath,
-      ...(process.argv.includes('--hidden') ? ['-HiddenStart'] : []),
+      ...(relaunchHidden ? ['-HiddenStart'] : []),
     ])
+    log(launched ? 'info' : 'warn', launched
+      ? 'Quitting to install a downloaded update; the updater restarts the app when it is done'
+      : 'Could not start the updater; staying up on the current version')
     if (launched) {
       try {
         writeFileSync(handoffPath, JSON.stringify({ version: app.getVersion(), at: Date.now() }))
@@ -264,7 +290,7 @@ export async function startManagedWindowsApp(id: AppId, start: () => void | Prom
           })
       }
     } catch (error) {
-      console.warn('Garam management check failed', error instanceof Error ? error.name : 'Unknown error')
+      log('warn', `Garam management check failed (${error instanceof Error ? error.name : 'unknown error'})`)
     } finally {
       polling = false
     }
@@ -283,14 +309,20 @@ export async function startManagedWindowsApp(id: AppId, start: () => void | Prom
   // app was installed by hand) or a handoff that just happened would otherwise
   // make the app quit at every start. The agent's next poll re-decides.
   const stale = state.appVersion !== undefined && state.appVersion !== app.getVersion()
-  if (state.ready && !stale && !recentHandoff()) {
+  const deferred = options.applyAtStartupOnlyWhenHidden === true && !hiddenStart
+  if (state.ready && !stale && !recentHandoff() && !deferred) {
     await restart(true)
     if (restarting) return
   } else if (state.ready) {
-    console.warn(`Update marked ready but not applied (${stale ? 'state from another version' : 'handoff already attempted'}); starting normally`)
+    const why = stale ? 'state from another version'
+      : deferred ? 'interactive launch; it installs once the app is idle'
+      : 'handoff already attempted'
+    log('warn', `Update marked ready but not applied at startup (${why}); starting normally`)
   }
-  if (blocked) showDisabled()
-  else await launch()
+  if (blocked) {
+    log('warn', 'This installation is disabled by its administrator')
+    showDisabled()
+  } else await launch()
   setInterval(() => { void poll() }, 60_000).unref()
   void poll()
 }

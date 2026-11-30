@@ -78,7 +78,11 @@ export class TrayController {
       return nativeImage.createFromDataURL(FALLBACK_ICON)
     }
 
-    return image.resize({ width: 16, height: 16 })
+    // Returned as loaded: `createFromPath` also picks up tray@2x.png as a
+    // second representation, and Electron chooses between them by DPI. The
+    // old resize to 16x16 threw the @2x away, so every scaled display got the
+    // 1x image stretched up, and it came out soft.
+    return image
   }
 }
 

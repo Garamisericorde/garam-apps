@@ -89,7 +89,7 @@ export interface HookBinding {
 export class KeyboardHook {
   private handle: unknown = null
   /** Held so the JS callback is not garbage collected while native code owns it. */
-  private callback: unknown = null
+  private callback: ReturnType<Win32['koffi']['register']> | null = null
   private bindings: HookBinding[] = []
 
   get installed(): boolean {
@@ -133,7 +133,8 @@ export class KeyboardHook {
 
       this.handle = api.SetWindowsHookExW(WH_KEYBOARD_LL, this.callback, null, 0)
       if (!this.handle) {
-        this.callback = null
+        this.handle = null
+        this.dispose()
         return false
       }
       return true
@@ -156,13 +157,23 @@ export class KeyboardHook {
   }
 
   dispose(): void {
+    const api = this.handle || this.callback ? win32() : null
     if (this.handle) {
       try {
-        // The handle only exists if the bindings were built, so this cannot be
-        // null here — but reaching for it defensively costs nothing.
-        win32()?.UnhookWindowsHookEx(this.handle)
+        api?.UnhookWindowsHookEx(this.handle)
       } catch {
         // Nothing useful to do if the unhook fails during shutdown.
+      }
+    }
+    // koffi keeps a bounded table of registered callbacks. Dropping the JS
+    // reference does not free the slot, and every suspend/resume (each shortcut
+    // recorded in Settings) registers a new one — so release it explicitly, or
+    // the hook eventually cannot be installed at all.
+    if (this.callback) {
+      try {
+        api?.koffi.unregister(this.callback)
+      } catch {
+        // Already gone.
       }
     }
     this.handle = null

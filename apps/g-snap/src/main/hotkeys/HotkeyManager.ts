@@ -97,6 +97,8 @@ export class HotkeyManager {
     ]
 
     const hookBindings: HookBinding[] = []
+    /** Hook-handled keys and whether their OS fallback registered. */
+    const hookKeys: Array<{ key: keyof HotkeyStatus; osOk: boolean }> = []
     const mouseBindings: Array<{ binding: MouseBinding; key: keyof HotkeyStatus }> = []
     // An empty box is a choice, not a failure — no warning for it.
     const status: HotkeyStatus = { hotkeyRegion: true, hotkeyRegionAlt: true, hotkeyFullscreen: true }
@@ -134,7 +136,7 @@ export class HotkeyManager {
         // is blocked (anti-cheat). Failure here is not fatal — the hook is the
         // primary path.
         const osOk = this.register(accelerator, item.handler, `${item.label}, fallback`)
-        status[item.key] = true
+        hookKeys.push({ key: item.key, osOk })
         if (!osOk) {
           this.log.debug(`No OS-level fallback for ${accelerator}; hook only`)
         }
@@ -155,6 +157,9 @@ export class HotkeyManager {
         // shortcut still works, just with the Windows tax.
         this.log.warn('Keyboard hook could not be installed; the OS hotkey fallback carries it')
       }
+      // Working if EITHER path is live. Only both failing is a dead shortcut,
+      // and that is exactly the case Settings must warn about.
+      for (const h of hookKeys) status[h.key] = ok || h.osOk
     } else {
       this.hook.apply([])
     }

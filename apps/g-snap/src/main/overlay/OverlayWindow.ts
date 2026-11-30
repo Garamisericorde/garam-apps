@@ -23,6 +23,8 @@ import {
 const REVEAL_GRACE_MS = 700
 /** How long to wait before believing a blur. */
 const BLUR_CONFIRM_MS = 150
+/** How long the renderer gets to paint a sent frame before the capture is abandoned. */
+const REVEAL_TIMEOUT_MS = 5000
 /**
  * Working set at which one process is worth complaining about.
  *
@@ -56,6 +58,13 @@ export class OverlayController {
   private isLoaded = false
   private visible = false
   private opening = false
+  /**
+   * The frame has been sent and the renderer has not said `ready` yet. Neither
+   * opening nor visible, but a capture is in flight: a second hotkey must not
+   * start another one, and the updater must not quit under it.
+   */
+  private revealing = false
+  private revealTimer: NodeJS.Timeout | null = null
   /** Timestamp of the hotkey press, so the visible latency can be logged. */
   private openedAt = 0
   private captureTiming: { source: string; captureMs: number; sentAt: number } | null = null
@@ -89,7 +98,7 @@ export class OverlayController {
   }
 
   get isCapturing(): boolean {
-    return this.visible || this.opening
+    return this.visible || this.opening || this.revealing
   }
 
   /**
@@ -167,10 +176,11 @@ export class OverlayController {
       this.log.error(
         `Overlay renderer gone (${details.reason}, exit ${details.exitCode}) — reloading`,
       )
-      this.visible = false
+      // A full close, not just hiding: it also drops always-on-top and hands
+      // the foreground back. Skipping that left a game drawing but deaf to
+      // the keyboard until it was clicked.
+      this.close('renderer gone')
       if (win.isDestroyed()) return
-      win.setOpacity(0)
-      win.setIgnoreMouseEvents(true)
       this.isLoaded = false
       this.loaded = this.load(win)
       this.loaded
@@ -270,7 +280,7 @@ export class OverlayController {
    * which makes repeated hotkey presses harmless.
    */
   async open(source = 'hotkey'): Promise<void> {
-    if (this.visible || this.opening) {
+    if (this.visible || this.opening || this.revealing) {
       this.log.debug('Overlay already open, ignoring request')
       return
     }
@@ -345,6 +355,16 @@ export class OverlayController {
       const tSend = Date.now()
       win.webContents.send(EVENTS.OVERLAY_INIT, payload)
       this.captureTiming = { source, captureMs, sentAt: Date.now() }
+      this.revealing = true
+      // If `ready` never comes (the composite could not be built, the renderer
+      // hung), give up rather than leave the app stuck mid-capture with the
+      // previous window's foreground never restored.
+      this.revealTimer = setTimeout(() => {
+        this.revealTimer = null
+        if (!this.revealing) return
+        this.log.warn(`Overlay renderer never reported ready after ${REVEAL_TIMEOUT_MS} ms; giving up`)
+        this.close('reveal timed out')
+      }, REVEAL_TIMEOUT_MS)
       this.log.debug(`IPC send of ${(shots.reduce((n, s2) => n + s2.pixels.byteLength, 0) / 1048576).toFixed(1)}MB took ${Date.now() - tSend}ms`)
 
       // The renderer calls markReady() once it has painted.
@@ -399,6 +419,9 @@ export class OverlayController {
     const win = this.win
     if (!win || win.isDestroyed()) return
 
+    // A late `ready` after a timeout or a close belongs to no capture.
+    if (!this.revealing) return
+    this.clearReveal()
     this.visible = true
     this.revealedAt = Date.now()
     this.log.debug('Overlay renderer ready, revealing and focusing window')
@@ -452,6 +475,7 @@ export class OverlayController {
     if (this.visible) this.log.debug(`Overlay closing (${reason})`)
     const win = this.win
     this.visible = false
+    this.clearReveal()
     this.ignoreBlur = false
     if (this.blurTimer) {
       clearTimeout(this.blurTimer)
@@ -474,6 +498,14 @@ export class OverlayController {
     if (this.previousForeground !== null) {
       restoreForeground(this.previousForeground)
       this.previousForeground = null
+    }
+  }
+
+  private clearReveal(): void {
+    this.revealing = false
+    if (this.revealTimer) {
+      clearTimeout(this.revealTimer)
+      this.revealTimer = null
     }
   }
 
